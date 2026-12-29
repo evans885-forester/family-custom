@@ -75,15 +75,15 @@
 	<div class="page">
 		<header class="head">
 			<div>
-				<p class="kicker">Read-only research queue</p>
-				<h1 class="display">Open Research Questions</h1>
+				<p class="kicker">Family research questions</p>
+				<h1 class="display">Open Questions</h1>
 			</div>
 			<p class="head-note serif">
 				{#if view.all.length === 0}
-					No open research questions are recorded for this archive.
+					No open questions are recorded for this archive.
 				{:else}
-					{fmtInt(view.all.length)} places where the paper trail currently pauses. Each note is
-					read-only and documents the specific record that would unlock the next step.
+					{fmtInt(view.all.length)} places where the paper trail pauses. Recognize a name, date, or
+					have a family photo? Use <em>Share a clue</em> on any card to send a note.
 				{/if}
 			</p>
 		</header>
@@ -143,7 +143,7 @@
 					</div>
 					{#if m.whatWouldUnlock.length > 190}
 						<button type="button" class="expand" onclick={() => (expanded = expanded === m.id ? null : m.id)}>
-							{expanded === m.id ? 'Show less' : 'Read the full lead'}
+							{expanded === m.id ? 'Show less' : 'More details'}
 						</button>
 					{/if}
 					<div class="card-foot">
@@ -154,6 +154,12 @@
 							{/if}
 						</span>
 						<span class="card-actions">
+							<a
+								class="btn btn--sm"
+								href="/contribute?subject={encodeURIComponent(`Clue for ${cleanName(m.personName)}`) }&body={encodeURIComponent(`Question: ${m.prompt}\n\nWhat I remember or want to share:\n`)}"
+							>
+								<Icon name="mail" size={13} /> Share a clue
+							</a>
 							<button type="button" class="btn btn--sm btn--ghost" onclick={() => ui.showInTree(m.personId)}>
 								<Icon name="tree" size={13} /> Tree
 							</button>

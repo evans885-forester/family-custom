@@ -254,9 +254,12 @@ export function projectToPublicBundle(
     const base = { id: p.id, generation: p.generation, ahnentafel: p.ahnentafel };
     if (living.has(p.id)) {
       const redact = hidden.has(p.id);
+      const bridgeRole =
+        redact && p.id.startsWith("syn_") && clean(p.bridgeRole) ? p.bridgeRole : undefined;
       people.push({
         ...base,
         displayName: redact ? "Living Relative" : (text(p.displayName) ?? "Living Relative"),
+        bridgeRole,
         givenName: redact ? undefined : text(p.givenName),
         surname: redact ? undefined : text(p.surname),
         isLiving: true,

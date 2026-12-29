@@ -14,6 +14,7 @@
 		'chevron-left': 'M14.5 5.5 8 12l6.5 6.5',
 		'chevron-down': 'M5.5 9.5 12 16l6.5-6.5',
 		'chevron-up': 'M5.5 14.5 12 8l6.5 6.5',
+		mail: 'M3 6.5h18v11H3v-11Zm0 0 9 6 9-6',
 		'arrow-right': 'M4.5 12h15M13.5 6l6 6-6 6',
 		'arrow-up-right': 'M7 17 17 7M8.5 7H17v8.5',
 		'arrow-up': 'M12 19.5v-15M6 10.5l6-6 6 6',

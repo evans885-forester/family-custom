@@ -12,6 +12,7 @@
 		GRADE_SHORT,
 		cleanName,
 		fmtInt,
+		formatRawDate,
 		shortPlace
 	} from '$lib/ui/format';
 	import { confFor, personById, tierFor } from '$lib/ui/research';
@@ -203,7 +204,7 @@
 										disabled={!lead}
 										onclick={() => lead && ui.openPerson(lead.id, { expand: true })}
 									>
-										<span class="num r-year" title={item.dateRaw}>{item.year ?? '—'}</span>
+										<span class="num r-year" title={formatRawDate(item.dateRaw)}>{item.year ?? '—'}</span>
 										<span class="r-kind" data-kind={item.kind}>{EVENT_LABEL[item.kind]}</span>
 										<span class="r-who">
 											{#if tier}<TierMark {tier} size={9} />{/if}
@@ -477,8 +478,10 @@
 			flex-wrap: nowrap;
 			overflow-x: auto;
 			margin: 0 -18px;
-			padding: 14px 18px;
+			padding: 14px 36px 14px 18px;
 			scrollbar-width: none;
+			mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+			-webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
 		}
 		.layout {
 			grid-template-columns: minmax(0, 1fr);
@@ -490,8 +493,10 @@
 			flex-direction: row;
 			overflow-x: auto;
 			margin: 0 -18px;
-			padding: 0 18px;
+			padding: 0 36px 0 18px;
 			gap: 6px;
+			mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+			-webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
 			scrollbar-width: none;
 		}
 		.rail-item {

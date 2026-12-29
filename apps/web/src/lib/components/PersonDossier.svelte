@@ -228,9 +228,14 @@
 			</button>
 			<button type="button" class="btn" disabled={isProband} onclick={() => ui.pathToProband(person.id)}>
 				<Icon name="route" size={15} />
-				Find path to me
+				How they connect
 			</button>
 		</div>
+		{#if !isProband && rootPerson}
+			<p class="kin-hint">
+				Relationship steps count from <strong>{personDisplayName(rootPerson)}</strong> unless changed in View as.
+			</p>
+		{/if}
 	</div>
 
 	<div class="body scroll-y" bind:this={bodyEl}>
@@ -280,9 +285,9 @@
 					</div>
 					<div class="score-track" aria-hidden="true"><span style:width="{conf.score}%"></span></div>
 					<dl class="conf-rows">
-						<div><dt>Epistemic grade</dt><dd>{GRADE_LABEL[conf.epistemic]}</dd></div>
+						<div><dt>Evidence strength</dt><dd>{GRADE_LABEL[conf.epistemic]}</dd></div>
 						<div><dt>Research status</dt><dd>{STATUS_LABEL[conf.researchStatus]}</dd></div>
-						<div><dt>Researcher confidence</dt><dd>{CONFIDENCE_WORD[conf.confidence] ?? conf.confidence}</dd></div>
+						<div><dt>Evidence rating</dt><dd>{CONFIDENCE_WORD[conf.confidence] ?? conf.confidence}</dd></div>
 						<div><dt>Sources cited</dt><dd class="num">{conf.sourceCount}</dd></div>
 						<div><dt>Evidence on file</dt><dd class="num">{conf.mediaCount}</dd></div>
 						<div>
@@ -469,7 +474,7 @@
 
 		{#if profile.contradictions.length > 0}
 			<section class="sec">
-				<h3 class="kicker sec-title">Audit catches <span class="num">{profile.contradictions.length}</span></h3>
+				<h3 class="kicker sec-title">Records check <span class="num">{profile.contradictions.length}</span></h3>
 				{#each profile.contradictions as record (record.id)}
 					<div class="catch">
 						<div class="catch-head">
@@ -531,6 +536,22 @@
 						{showAllSources ? 'Show fewer' : `Show all ${profile.sources.length} sources`}
 					</button>
 				{/if}
+			</section>
+		{/if}
+
+		{#if !person.isRedactedPlaceholder}
+			<section class="sec">
+				<div class="contrib-card">
+					<p class="contrib-title serif">Have a photo, family memory, or correction for {cleanName(person.displayName)}?</p>
+					<p class="contrib-sub">You can attach scans, photos, or notes right in your email.</p>
+					<a
+						class="btn btn--sm contrib-btn"
+						href="/contribute?subject={encodeURIComponent(`Family archive note: ${cleanName(person.displayName)}`)}&body={encodeURIComponent(`Person: ${cleanName(person.displayName)} (${genLabel(person.generation)})\n\nWhat I'd like to share (photo, memory, or correction):\n`)}"
+					>
+						<Icon name="mail" size={13} />
+						Share a photo or note
+					</a>
+				</div>
 			</section>
 		{/if}
 	</div>
@@ -1037,6 +1058,34 @@
 		overflow: hidden;
 	}
 
+	.kin-hint {
+		margin-top: 8px;
+		font-size: 11.5px;
+		line-height: 1.4;
+		color: var(--ink-3);
+	}
+	.contrib-card {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 8px;
+		padding: 14px 16px;
+		border: 1px solid var(--line);
+		border-radius: var(--r-md);
+		background: var(--paper);
+	}
+	.contrib-title {
+		font-size: 16px;
+		line-height: 1.3;
+	}
+	.contrib-sub {
+		font-size: 12.5px;
+		line-height: 1.4;
+		color: var(--ink-2);
+	}
+	.contrib-btn {
+		margin-top: 2px;
+	}
 	.collab {
 		flex: none;
 		padding: 12px 22px 14px;

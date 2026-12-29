@@ -172,7 +172,10 @@ describe("passcode middleware", () => {
     const html = await pageResponse.text();
     expect(html).toContain('action="/api/auth/unlock"');
     expect(html).toContain('name="next" value="/p/p_a4?view=map"');
-    expect(html).not.toContain("<script");
+    expect(html).toContain('id="toggle-passcode"');
+    expect(html).toContain("Trouble unlocking?");
+    expect(html).not.toMatch(/<script[^>]*\ssrc=/i);
+    expect(pageResponse.headers.get("Content-Security-Policy")).toContain("script-src 'sha256-");
     expect(html).not.toContain(PASSCODE);
 
     for (const path of ["/api/intake/upload", "/api/intake/dispute", "/api/intake/suggest", "/api/anything"]) {
@@ -1206,5 +1209,48 @@ describe("intake webhook notifications", () => {
     const res = await intakeDispute(ctx);
     expect(res.status).toBe(502);
     expect(pending).toHaveLength(0);
+  });
+});
+
+describe("/contribute passcode-gated route", () => {
+  test("requires passcode authentication and redirects to mailto when CONTRIBUTE_EMAIL is set", async () => {
+    const worker = createWorkerHandler(true);
+    const env: Env = {
+      FAMILY_PASSCODE: PASSCODE,
+      CONTRIBUTE_EMAIL: "keeper@example.test",
+    };
+
+    const unauth = await worker.fetch(get("/contribute?subject=Hello"), env);
+    expect(unauth.status).toBe(401);
+
+    const token = await createSessionToken(env);
+    const authed = await worker.fetch(
+      get("/contribute?subject=Photo%20for%20George&body=Line%201%0ALine%202", {
+        Cookie: `found_session=${token}`,
+      }),
+      env,
+    );
+    expect(authed.status).toBe(302);
+    const loc = authed.headers.get("Location") ?? "";
+    expect(loc.startsWith("mailto:keeper@example.test?")).toBe(true);
+    expect(loc).toContain("Photo%20for%20George");
+    expect(authed.headers.get("Cache-Control")).toContain("no-store");
+  });
+
+  test("renders a friendly HTML fallback when CONTRIBUTE_EMAIL is unset", async () => {
+    const worker = createWorkerHandler(true);
+    const env: Env = { FAMILY_PASSCODE: PASSCODE };
+    const token = await createSessionToken(env);
+    const res = await worker.fetch(
+      get("/contribute?subject=Clue%20for%20John&body=Remembered%20date", {
+        Cookie: `found_session=${token}`,
+      }),
+      env,
+    );
+    expect(res.status).toBe(200);
+    const html = await res.text();
+    expect(html).toContain("Clue for John");
+    expect(html).toContain("Remembered date");
+    expect(html).toContain("reply directly to the family member");
   });
 });

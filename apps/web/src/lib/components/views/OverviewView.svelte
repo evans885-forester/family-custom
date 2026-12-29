@@ -28,19 +28,24 @@
 	// --- Masthead ---
 
 	const lede = $derived.by(() => {
-		const people = `${fmtInt(ov.totalPeople)} ${ov.totalPeople === 1 ? 'person' : 'people'}`;
+		const hist = ov.deceasedCount;
+		const bridgeNote =
+			ov.livingRedactedCount > 0
+				? ` (plus ${fmtInt(ov.livingRedactedCount)} protected family ${ov.livingRedactedCount === 1 ? 'bridge' : 'bridges'})`
+				: '';
+		const people = `${fmtInt(hist)} historical ${hist === 1 ? 'ancestor' : 'ancestors'}`;
 		const depth = ov.maxGeneration > 1 ? ` across ${ov.maxGeneration} generations` : '';
 		const proven = ov.verifiedOrDocumentedCount;
 		const urgent = ov.highPriorityMysteryCount;
 		const second =
 			proven > 0 && urgent > 0
-				? `${fmtInt(proven)} rest on named records; ${fmtInt(urgent)} urgent ${urgent === 1 ? 'question remains' : 'questions remain'} open.`
+				? `${fmtInt(proven)} rest on named records; ${fmtInt(urgent)} open ${urgent === 1 ? 'question needs' : 'questions need'} records.`
 				: proven > 0
 					? `${fmtInt(proven)} rest on named records.`
 					: urgent > 0
-						? `${fmtInt(urgent)} urgent ${urgent === 1 ? 'question remains' : 'questions remain'} open.`
+						? `${fmtInt(urgent)} open ${urgent === 1 ? 'question needs' : 'questions need'} records.`
 						: '';
-		return [`${people}${depth}.`, second];
+		return [`${people}${depth}${bridgeNote}.`, second];
 	});
 
 	/** The masthead's footprint over the plate, so no lifeline label runs under it. */

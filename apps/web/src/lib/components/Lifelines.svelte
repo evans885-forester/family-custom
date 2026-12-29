@@ -498,6 +498,7 @@
 		align-items: baseline;
 		gap: 7px;
 		min-width: 0;
+		overflow: hidden;
 		padding: 3px 0;
 		translate: 0 -50%;
 		white-space: nowrap;
@@ -513,6 +514,9 @@
 		inset: -5px -8px;
 	}
 	.who {
+		min-width: 0;
+		overflow: hidden;
+		text-overflow: ellipsis;
 		font-size: 12.5px;
 		font-weight: 500;
 		line-height: 1.2;

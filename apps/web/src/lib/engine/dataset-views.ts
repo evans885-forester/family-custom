@@ -151,6 +151,7 @@ export interface LedgerOptions {
 export interface LedgerRow {
 	id: string;
 	displayName: string;
+	bridgeRole?: string;
 	surname: string;
 	generation?: number;
 	branch?: string;
@@ -632,20 +633,30 @@ export function computeStoriesView(bundle: PublishedBundle): StoriesViewModel {
 		}
 	}
 
-	// Detect recurring given+surname or distinctive given names across >= 2 generations
-	const nameGroups = new Map<string, PublicPerson[]>();
+	// Detect recurring normalized given+surname across >= 2 people (strips quoted nicknames & Jr./Sr./II/III)
+	const normNameKey = (p: PublicPerson): string => {
+		const base = (p.givenName && p.surname ? `${p.givenName} ${p.surname}` : p.displayName)
+			.replace(/"[^"]*"/g, '')
+			.replace(/\([^)]*\)/g, '')
+			.replace(/,?\s*\b(?:jr|sr|ii|iii|iv|v)\.?/gi, '')
+			.replace(/\s+/g, ' ')
+			.trim();
+		return base;
+	};
+	const nameGroups = new Map<string, { display: string; list: PublicPerson[] }>();
 	for (const p of bundle.people) {
 		if (p.isRedactedPlaceholder) continue;
-		const key = p.givenName && p.surname ? `${p.givenName.trim()} ${p.surname.trim()}` : p.displayName.trim();
+		const display = normNameKey(p);
+		const key = display.toLowerCase();
 		if (!key) continue;
-		const list = nameGroups.get(key) ?? [];
-		list.push(p);
-		nameGroups.set(key, list);
+		const entry = nameGroups.get(key) ?? { display, list: [] };
+		entry.list.push(p);
+		nameGroups.set(key, entry);
 	}
 
-	const namesakeChains: NamesakeChain[] = Array.from(nameGroups.entries())
-		.filter(([, list]) => list.length >= 2)
-		.map(([name, list]) => ({
+	const namesakeChains: NamesakeChain[] = Array.from(nameGroups.values())
+		.filter(({ list }) => list.length >= 2)
+		.map(({ display: name, list }) => ({
 			name,
 			people: list
 				.sort(
@@ -799,7 +810,7 @@ export function computeLedgerRows(
 	for (const p of bundle.people) {
 		if (branchLower && (p.branch ?? '').toLowerCase() !== branchLower) continue;
 		if (tagLower && !(p.tags ?? []).some((t) => t.toLowerCase() === tagLower)) continue;
-		if (options.epistemic && p.epistemic !== options.epistemic) continue;
+		if (options.epistemic && (p.isRedactedPlaceholder || p.epistemic !== options.epistemic)) continue;
 		if (options.status && p.researchStatus !== options.status) continue;
 
 		const birthYear = p.birth?.sortYear ?? p.birth?.earliestYear;
@@ -822,6 +833,8 @@ export function computeLedgerRows(
 		if (searchLower) {
 			const hay = [
 				p.displayName,
+				p.bridgeRole ?? '',
+				p.isRedactedPlaceholder ? 'protected relative' : '',
 				p.surname ?? '',
 				p.maidenName ?? '',
 				...(p.nameVariants ?? []),
@@ -838,6 +851,7 @@ export function computeLedgerRows(
 		rows.push({
 			id: p.id,
 			displayName: p.displayName,
+			bridgeRole: p.bridgeRole,
 			surname: p.surname ?? '',
 			generation: p.generation,
 			branch: p.branch,

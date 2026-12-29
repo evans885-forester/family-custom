@@ -283,6 +283,8 @@ export interface PrivatePerson {
   generation?: number;
   branch?: string;
   displayName: string;
+  /** Zero-PII structural relationship role for synthetic bridge nodes (e.g., "Evans Grandparent (G2)") */
+  bridgeRole?: string;
   givenName?: string;
   surname?: string;
   maidenName?: string;
@@ -323,6 +325,8 @@ export interface PublicPerson {
   generation?: number;
   branch?: string;
   displayName: string;
+  /** Zero-PII structural relationship role for synthetic bridge nodes (e.g., "Evans Grandparent (G2)") */
+  bridgeRole?: string;
   givenName?: string;
   surname?: string;
   maidenName?: string;

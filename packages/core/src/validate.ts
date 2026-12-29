@@ -61,6 +61,7 @@ const person = shape(
     ahnentafel: number,
     generation: number,
     branch: string,
+    bridgeRole: string,
     givenName: string,
     surname: string,
     maidenName: string,
@@ -275,24 +276,22 @@ export function validatePublishedBundle(input: unknown): PublishedBundle {
     if (all.has(p.id)) throw new Error("Duplicate public person");
     all.add(p.id);
     if (p.isRedactedPlaceholder) {
+      const allowed = [
+        "id",
+        "generation",
+        "ahnentafel",
+        "displayName",
+        "isLiving",
+        "isRedactedPlaceholder",
+        "epistemic",
+        "confidence",
+        "researchStatus",
+        ...(p.id.startsWith("syn_") ? ["bridgeRole"] : []),
+      ];
       if (
         !p.isLiving ||
         p.displayName !== "Living Relative" ||
-        Object.entries(p).some(
-          ([k, v]) =>
-            v !== undefined &&
-            ![
-              "id",
-              "generation",
-              "ahnentafel",
-              "displayName",
-              "isLiving",
-              "isRedactedPlaceholder",
-              "epistemic",
-              "confidence",
-              "researchStatus",
-            ].includes(k),
-        )
+        Object.entries(p).some(([k, v]) => v !== undefined && !allowed.includes(k))
       )
         throw new Error("Invalid redacted placeholder");
     } else {

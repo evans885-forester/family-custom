@@ -74,6 +74,14 @@ export interface AtlasMapHandle {
 	setData(bundle: PublishedBundle, filters?: AtlasMapFilters): void;
 	flyToPlace(place: Place, options?: { zoom?: number; duration?: number }): void;
 	fitToCorridors(padding?: number): void;
+	safeFitBounds(
+		bounds: maplibregl.LngLatBounds,
+		options: {
+			padding?: number | { top: number; bottom: number; left: number; right: number };
+			maxZoom?: number;
+			duration?: number;
+		}
+	): void;
 	resetView(): void;
 	setTheme(theme: AtlasMapTheme): void;
 	setProjection(projection: AtlasMapProjection): void;
@@ -1281,8 +1289,71 @@ export function createAtlasMap(
 	map.on('styledata', reconcile);
 	map.on('idle', reconcile);
 
+	const safeFitBounds = (
+		bounds: maplibregl.LngLatBounds,
+		opts: {
+			padding?: number | { top: number; bottom: number; left: number; right: number };
+			maxZoom?: number;
+			duration?: number;
+		} = {}
+	) => {
+		try {
+			const rect = map.getContainer().getBoundingClientRect();
+			const maxWPad = Math.max(0, rect.width - 120);
+			const maxHPad = Math.max(0, rect.height - 120);
+			const rawPad = opts.padding ?? 48;
+			let padObj =
+				typeof rawPad === 'number'
+					? { top: rawPad, bottom: rawPad, left: rawPad, right: rawPad }
+					: { ...rawPad };
+			const horiz = padObj.left + padObj.right;
+			if (horiz > maxWPad && horiz > 0) {
+				const scale = maxWPad / horiz;
+				padObj.left = Math.round(padObj.left * scale);
+				padObj.right = Math.round(padObj.right * scale);
+			}
+			const vert = padObj.top + padObj.bottom;
+			if (vert > maxHPad && vert > 0) {
+				const scale = maxHPad / vert;
+				padObj.top = Math.round(padObj.top * scale);
+				padObj.bottom = Math.round(padObj.bottom * scale);
+			}
+			const cam = map.cameraForBounds(bounds, {
+				padding: padObj,
+				maxZoom: opts.maxZoom ?? 6.5
+			});
+			if (cam && cam.center) {
+				map.flyTo({
+					center: cam.center,
+					zoom: cam.zoom ?? opts.maxZoom ?? 4,
+					bearing: cam.bearing ?? 0,
+					duration: opts.duration ?? 850,
+					essential: true
+				});
+				return;
+			}
+		} catch {
+			// Fall back to bounds center below
+		}
+		try {
+			const center = bounds.getCenter();
+			if (Number.isFinite(center.lng) && Number.isFinite(center.lat)) {
+				map.flyTo({
+					center: [center.lng, center.lat],
+					zoom: Math.min(opts.maxZoom ?? 4, 3.6),
+					duration: opts.duration ?? 850,
+					essential: true
+				});
+			}
+		} catch {
+			// Ignore if map was destroyed during transition
+		}
+	};
+
 	return {
 		map,
+
+		safeFitBounds,
 
 		setData(bundle: PublishedBundle, filters: AtlasMapFilters = {}) {
 			latestBundle = bundle;
@@ -1317,7 +1388,11 @@ export function createAtlasMap(
 			for (const coord of lastCorridorCoords) {
 				bounds.extend(coord);
 			}
-			map.fitBounds(bounds, { padding, maxZoom: 6.5, duration: 850 });
+			const pad =
+				currentProjection === 'mercator' && typeof padding === 'number'
+					? { top: padding, bottom: padding, left: Math.round(padding * 0.6), right: Math.max(padding, 160) }
+					: padding;
+			safeFitBounds(bounds, { padding: pad, maxZoom: 6.5, duration: 850 });
 		},
 
 		resetView() {
@@ -1390,11 +1465,8 @@ export function createAtlasMap(
 				Number.isFinite(bounds[2]) &&
 				Number.isFinite(bounds[3])
 			) {
-				map.fitBounds(
-					[
-						[bounds[0], bounds[1]],
-						[bounds[2], bounds[3]]
-					],
+				safeFitBounds(
+					new maplibregl.LngLatBounds([bounds[0], bounds[1]], [bounds[2], bounds[3]]),
 					{ padding: 48, maxZoom: 11, duration: 900 }
 				);
 			}
@@ -1404,11 +1476,13 @@ export function createAtlasMap(
 
 		getRenderedDebugState(): AtlasMapDebugState {
 			const center = map.getCenter();
+			const lng = Number.isFinite(center?.lng) ? center.lng : defaultCenter[0];
+			const lat = Number.isFinite(center?.lat) ? center.lat : defaultCenter[1];
 			return {
 				ready: isReady,
 				theme: currentTheme,
 				projection: currentProjection,
-				center: [Number(center.lng.toFixed(4)), Number(center.lat.toFixed(4))],
+				center: [Number(lng.toFixed(4)), Number(lat.toFixed(4))],
 				zoom: Number(map.getZoom().toFixed(2)),
 				visiblePlaceCount: lastCounts.places,
 				visibleCorridorCount: lastCounts.corridors,

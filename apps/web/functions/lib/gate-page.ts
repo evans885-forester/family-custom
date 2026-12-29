@@ -12,8 +12,11 @@ const NOTICES: Record<Exclude<GateNotice, null>, string> = {
   misconfigured: "This archive is not available right now. Please let its owner know.",
 };
 
+const TOGGLE_SCRIPT =
+  'var b=document.getElementById("toggle-passcode"),i=document.getElementById("passcode");if(b&&i){b.addEventListener("click",function(){var s=i.type==="password";i.type=s?"text":"password";b.textContent=s?"Hide":"Show";b.setAttribute("aria-pressed",String(s));b.setAttribute("aria-label",s?"Hide passcode":"Show passcode");i.focus();});}';
+
 const GATE_CSP =
-  "default-src 'none'; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
+  "default-src 'none'; script-src 'sha256-J1FqKC78Esn9K7sh0pvQKKrQIwJhAhFML48H+gPvNwM='; style-src 'unsafe-inline'; img-src 'self'; form-action 'self'; base-uri 'none'; frame-ancestors 'none'";
 
 function escapeHtml(text: string): string {
   return text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
@@ -40,6 +43,8 @@ button{flex:none;display:inline-flex;align-items:center;gap:.5rem;padding:.7rem 
 button span{display:inline-block;transition:transform .25s cubic-bezier(.2,.7,.2,1)}
 button:focus-visible{outline:2px solid var(--accent);outline-offset:4px;border-radius:2px}
 button:active span{transform:translateX(2px)}
+.toggle{padding:.7rem .65rem;font-size:.8125rem;font-weight:500;color:var(--muted)}
+.help{margin-top:.85rem;font-size:.8125rem;color:var(--muted)}
 @media (hover:hover) and (pointer:fine){button:hover{color:var(--accent)}button:hover span{transform:translateX(4px)}}
 .notice{margin-top:.9rem;font-size:.875rem;color:var(--alert)}
 footer{margin-top:3.5rem;padding-top:1rem;border-top:1px solid var(--rule);font-size:.8125rem;color:var(--muted)}
@@ -60,11 +65,14 @@ export function renderGatePage(
 <input type="hidden" name="next" value="${escapeHtml(options.next ?? "/")}">
 <label for="passcode">Family passcode</label>
 <div class="field">
-<input id="passcode" name="passcode" type="password" required autofocus autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256"${notice ? ' aria-invalid="true" aria-describedby="notice"' : ""}>
+<input id="passcode" name="passcode" type="password" placeholder="Enter invitation passcode" required autofocus autocomplete="current-password" autocapitalize="none" autocorrect="off" spellcheck="false" maxlength="256"${notice ? ' aria-invalid="true" aria-describedby="notice"' : ""}>
+<button type="button" id="toggle-passcode" class="toggle" aria-label="Show passcode" aria-pressed="false">Show</button>
 <button type="submit">Unlock <span aria-hidden="true">&rarr;</span></button>
 </div>
+<p class="help">Trouble unlocking? Ask the family member who shared your invite.</p>
 ${noticeHtml}
-</form>`;
+</form>
+<script>${TOGGLE_SCRIPT}</script>`;
 
   const html = `<!doctype html>
 <html lang="en">

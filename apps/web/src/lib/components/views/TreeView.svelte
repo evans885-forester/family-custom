@@ -58,7 +58,12 @@
 	let stageH = $state(0);
 	let cam = $state.raw<Cam>({ x: 0, y: 0, k: 1 });
 	let dragging = $state(false);
-	let notablesOpen = $state(!ui.isMobile);
+	let notablesOpen = $state(typeof window !== 'undefined' ? window.innerWidth >= 900 : !ui.isMobile);
+	$effect(() => {
+		if (!ui.isMobile && archiveStore.selectedPersonId) {
+			notablesOpen = false;
+		}
+	});
 	let picker = $state<null | 'root' | 'target'>(null);
 
 	const STORE_DEPTH = 8;
@@ -235,7 +240,7 @@
 				id: node.occurrenceId,
 				name: personDisplayName(person),
 				sub: person.isRedactedPlaceholder
-					? 'Details withheld'
+					? 'Protected family bridge'
 					: place
 						? `${lifespan(person)} · ${place}`
 						: lifespan(person),
@@ -1135,7 +1140,7 @@
 							placeholder="View the tree as…"
 							suggestions={rootSuggestions}
 							suggestionsLabel="Home, selected & notable"
-							excludeId={isPath ? null : rootId}
+							excludeId={null}
 							onpick={viewAs}
 						/>
 					</div>
@@ -1187,7 +1192,7 @@
 		</div>
 
 		<div class="stats num" aria-live="polite">
-			<span>{fmtInt(layout.nodes.length)} nodes</span>
+			<span>{fmtInt(layout.nodes.length)} {layout.nodes.length === 1 ? 'node' : 'nodes'}</span>
 			{#if !isPath}
 				<span>+{layout.maxGenerationUp}{#if layout.maxGenerationDown > 0}/−{layout.maxGenerationDown}{/if} gen</span>
 			{/if}
@@ -1280,7 +1285,7 @@
 									{#if v.stepGrade}
 										<span class="step-grade">{GRADE_LABEL[v.stepGrade]}</span>
 									{:else if v.stepWithheld}
-										<span class="step-grade">Withheld, not graded</span>
+										<span class="step-grade">Protected family bridge</span>
 									{/if}
 									{#if weak}<span class="tag tag--solid">Weakest link</span>{/if}
 								</div>
@@ -1765,7 +1770,12 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="sheet-scrim" onclick={() => (notablesOpen = false)} in:fadeIn out:fadeOut></div>
 	<div class="notables-sheet scroll-y" role="dialog" aria-label="Notable people" in:sheetIn out:sheetOut>
-		<div class="sheet-grabber" aria-hidden="true"></div>
+		<div class="sheet-top">
+			<div class="sheet-grabber" aria-hidden="true"></div>
+			<button type="button" class="icon-btn sheet-close" aria-label="Close notable people" onclick={() => (notablesOpen = false)}>
+				<Icon name="close" size={18} />
+			</button>
+		</div>
 		{@render notablesBody()}
 	</div>
 {/if}
@@ -1841,7 +1851,9 @@
 	.depth-select {
 		height: 32px;
 		width: auto;
+		min-width: 170px;
 		font-size: 13px;
+		white-space: nowrap;
 		background-color: transparent;
 	}
 	.notables-toggle[aria-pressed='true'] {
@@ -1964,9 +1976,11 @@
 		);
 	}
 	.node.protected {
-		border-style: dotted;
-		background: var(--sunken);
-		color: var(--ink-3);
+		border-style: solid;
+		border-color: color-mix(in oklch, var(--ink-3) 45%, transparent);
+		background: color-mix(in oklch, var(--sunken) 85%, var(--surface));
+		color: var(--ink-2);
+		box-shadow: inset 3px 0 0 color-mix(in oklch, var(--ink-3) 50%, transparent);
 	}
 	.node.weak-downstream:not(.root):not(.selected),
 	.rung-card.weak-downstream:not(.root):not(.selected) {
@@ -1984,7 +1998,7 @@
 	}
 	.gen-strip {
 		position: absolute;
-		top: 12px;
+		top: 44px;
 		right: 16px;
 		z-index: 8;
 		display: flex;
@@ -2038,7 +2052,7 @@
 	}
 	@media (max-width: 899px) {
 		.gen-strip {
-			top: 8px;
+			top: 38px;
 			left: 8px;
 			right: 8px;
 			overflow-x: auto;
@@ -3052,12 +3066,26 @@
 		background: var(--surface);
 		box-shadow: var(--shadow-modal);
 	}
+	.sheet-top {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 36px;
+		flex: none;
+	}
 	.sheet-grabber {
 		width: 36px;
 		height: 4px;
-		margin: 0 auto 12px;
 		border-radius: 2px;
 		background: var(--line-strong);
+	}
+	.sheet-close {
+		position: absolute;
+		right: -2px;
+		top: -4px;
+		min-width: 44px;
+		min-height: 44px;
 	}
 
 	@media (hover: hover) and (pointer: fine) {
@@ -3135,6 +3163,7 @@
 		}
 		.modes > button {
 			flex: 1;
+			min-height: 36px;
 			padding: 0 8px;
 			font-size: 12px;
 		}

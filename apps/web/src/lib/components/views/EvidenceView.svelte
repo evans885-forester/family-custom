@@ -443,8 +443,10 @@
 			flex-wrap: nowrap;
 			overflow-x: auto;
 			margin: 0 -18px;
-			padding: 10px 18px;
+			padding: 10px 36px 10px 18px;
 			scrollbar-width: none;
+			mask-image: linear-gradient(to right, #000 90%, transparent 100%);
+			-webkit-mask-image: linear-gradient(to right, #000 90%, transparent 100%);
 		}
 		.scope {
 			margin-left: 0;

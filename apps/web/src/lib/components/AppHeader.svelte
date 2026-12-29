@@ -98,11 +98,12 @@
 		</button>
 		<button
 			type="button"
-			class="btn desktop-only-flex"
+			class="icon-btn desktop-only-flex local-tree-btn"
+			aria-label="Open a local GEDCOM or JSON tree file on your device"
+			title="Open a local GEDCOM or JSON file on your device"
 			onclick={() => archiveStore.openModal('drop-file')}
 		>
-			<Icon name="folder" size={15} />
-			Open local tree
+			<Icon name="folder" size={16} />
 		</button>
 		<button
 			type="button"
@@ -238,7 +239,11 @@
 
 	@media (max-width: 1180px) {
 		.nav {
-			margin-left: 8px;
+			margin-left: 6px;
+		}
+		.nav-item {
+			padding: 0 7px;
+			font-size: 13px;
 		}
 	}
 
@@ -254,6 +259,12 @@
 		}
 		.mobile-only {
 			display: inline-grid;
+			min-width: 40px;
+			min-height: 40px;
+		}
+		.theme-toggle {
+			min-width: 40px;
+			min-height: 40px;
 		}
 	}
 

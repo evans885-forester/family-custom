@@ -65,11 +65,16 @@
 		refuted: view.contradictions.filter((c) => c.record.status === 'refuted').length
 	});
 
+	let expandedCatchId = $state<string | null>(null);
+	const sourceById = $derived(new Map(bundle.sources.map((s) => [s.id, s])));
+
 	const TABS = $derived([
 		{ id: 'stories' as const, label: 'Stories', count: stories.length },
 		{ id: 'figures' as const, label: 'Notable figures', count: tier1.length + tier2.length },
-		{ id: 'audit' as const, label: 'Audit catches', count: view.contradictions.length },
-		{ id: 'namesakes' as const, label: 'Namesake chains', count: view.namesakeChains.length }
+		{ id: 'audit' as const, label: 'Records check', count: view.contradictions.length },
+		...(view.namesakeChains.length > 0
+			? [{ id: 'namesakes' as const, label: 'Namesake chains', count: view.namesakeChains.length }]
+			: [])
 	]);
 
 	let scroller: HTMLElement | null = $state(null);
@@ -84,7 +89,7 @@
 		<header class="head">
 			<div>
 				<p class="kicker">Narrative record</p>
-				<h1 class="display">Stories &amp; audit catches</h1>
+				<h1 class="display">Stories &amp; records check</h1>
 			</div>
 			<div class="seg tabs" role="tablist" aria-label="Story sections">
 				{#each TABS as tab (tab.id)}
@@ -248,12 +253,33 @@
 								<p class="catch-claim"><span class="kicker">Claim</span>{item.record.claim}</p>
 								<p class="catch-res"><span class="kicker">Finding</span>{item.record.resolution}</p>
 								{#if item.record.sourceIds && item.record.sourceIds.length > 0}
-									<p class="num catch-src">{item.record.sourceIds.length} sources compared</p>
+									<button
+										type="button"
+										class="catch-src-btn num"
+										aria-expanded={expandedCatchId === item.record.id}
+										onclick={() => (expandedCatchId = expandedCatchId === item.record.id ? null : item.record.id)}
+									>
+										{item.record.sourceIds.length} {item.record.sourceIds.length === 1 ? 'source' : 'sources'} compared
+										<Icon name={expandedCatchId === item.record.id ? 'chevron-up' : 'chevron-down'} size={12} />
+									</button>
+									{#if expandedCatchId === item.record.id}
+										<ul class="catch-sources">
+											{#each item.record.sourceIds.map((sid) => sourceById.get(sid)).filter((s) => s !== undefined) as src (src.id)}
+												<li>
+													{#if src.url}
+														<a class="link" href={src.url} target="_blank" rel="noopener noreferrer">{src.title}</a>
+													{:else}
+														<span>{src.title}</span>
+													{/if}
+												</li>
+											{/each}
+										</ul>
+									{/if}
 								{/if}
 							</div>
 						</li>
 					{:else}
-						<li class="empty">No audit catches with this status.</li>
+						<li class="empty">No records check entries with this status.</li>
 					{/each}
 				</ul>
 			</section>
@@ -585,6 +611,29 @@
 	.catch-res {
 		color: var(--ink-2);
 	}
+	.catch-src-btn {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		margin-top: 8px;
+		padding: 2px 0;
+		font-size: 11.5px;
+		color: var(--ink-2);
+		text-decoration: underline;
+		text-decoration-color: var(--line-strong);
+		text-underline-offset: 3px;
+	}
+	.catch-sources {
+		margin-top: 8px;
+		padding: 8px 12px;
+		border-left: 2px solid var(--line-strong);
+		background: var(--paper);
+		font-size: 12.5px;
+		line-height: 1.45;
+		display: flex;
+		flex-direction: column;
+		gap: 5px;
+	}
 	.catch-src {
 		margin: 10px 0 0 76px;
 		font-size: 10.5px;
@@ -714,6 +763,9 @@
 			max-width: 100%;
 			overflow-x: auto;
 			scrollbar-width: none;
+			mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+			-webkit-mask-image: linear-gradient(to right, #000 88%, transparent 100%);
+			padding-right: 24px;
 		}
 		.reading {
 			grid-template-columns: minmax(0, 1fr);

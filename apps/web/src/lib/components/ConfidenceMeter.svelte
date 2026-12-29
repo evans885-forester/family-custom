@@ -113,8 +113,12 @@
 		font-size: 11px;
 	}
 	.meter[data-grade='disputed'] .grade {
-		text-decoration: line-through;
-		text-decoration-color: var(--ink-3);
+		padding: 1px 6px;
+		border-radius: var(--r-xs);
+		background: color-mix(in oklch, var(--danger, #9a2f1c) 12%, transparent);
+		color: var(--danger, #9a2f1c);
+		font-weight: 500;
+		text-decoration: none;
 	}
 	.counts {
 		font-size: 10.5px;

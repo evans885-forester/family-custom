@@ -32,7 +32,7 @@ export const GRADE_LABEL: Record<EpistemicGrade, string> = {
 	documented: 'Documented',
 	strongly_supported: 'Strongly Supported',
 	likely: 'Likely',
-	candidate: 'Candidate',
+	candidate: 'Working lead',
 	disputed: 'Disputed'
 };
 
@@ -41,7 +41,7 @@ export const GRADE_SHORT: Record<EpistemicGrade, string> = {
 	documented: 'Documented',
 	strongly_supported: 'Strong',
 	likely: 'Likely',
-	candidate: 'Candidate',
+	candidate: 'Lead',
 	disputed: 'Disputed'
 };
 
@@ -67,10 +67,10 @@ export const GRADE_BARS: Record<EpistemicGrade, 1 | 2 | 3 | 4 | 5> = {
 export const STATUS_LABEL: Record<ResearchStatus, string> = {
 	complete: 'Complete',
 	partial: 'Partial',
-	cold: 'Cold trail',
+	cold: 'Needs records',
 	low_confidence: 'Low confidence',
 	open: 'Open',
-	living: 'Living'
+	living: 'Protected'
 };
 
 export const STATUS_ORDER: ResearchStatus[] = [
@@ -197,14 +197,33 @@ export function cleanName(raw: string | undefined | null): string {
 	return name || raw.trim();
 }
 
-/** Display name for UI surfaces; keeps the serialized placeholder neutral. */
+/** Display name for UI surfaces; keeps synthetic bridge roles neutral and zero-PII. */
 export function personDisplayName(
-	person: Pick<PublicPerson, 'displayName' | 'isRedactedPlaceholder'>
+	person: Pick<PublicPerson, 'displayName' | 'isRedactedPlaceholder' | 'bridgeRole'>
 ): string {
-	return person.isRedactedPlaceholder ? 'Protected relative' : cleanName(person.displayName);
+	return person.isRedactedPlaceholder
+		? (person.bridgeRole || 'Protected relative')
+		: cleanName(person.displayName);
 }
 
-/** "A. Example" — for tight spaces such as fan-chart slices. */
+/** Humanize any residual raw GEDCOM date string for tooltips or labels. */
+export function formatRawDate(raw: string | undefined | null): string {
+	if (!raw) return '';
+	let s = raw.trim();
+	const titleMonth = (str: string) =>
+		str.replace(
+			/\b(JAN|FEB|MAR|APR|MAY|JUN|JUL|AUG|SEP|SEPT|OCT|NOV|DEC)\b/gi,
+			(m) => m.slice(0, 3).charAt(0).toUpperCase() + m.slice(1, 3).toLowerCase()
+		);
+	s = s.replace(/\bBET(?:WEEN)?\s+(.+?)\s+AND\s+(.+)/i, (_, a, b) => `between ${titleMonth(a)} and ${titleMonth(b)}`);
+	s = s.replace(/\bFROM\s+(.+?)\s+TO\s+(.+)/i, (_, a, b) => `from ${titleMonth(a)} to ${titleMonth(b)}`);
+	s = s.replace(/\b(?:ABT|ABOUT|CIRCA|CAL)\.?\s+(.+)/i, (_, a) => `c. ${titleMonth(a)}`);
+	s = s.replace(/\bBEF(?:ORE)?\.?\s+(.+)/i, (_, a) => `before ${titleMonth(a)}`);
+	s = s.replace(/\bAFT(?:ER)?\.?\s+(.+)/i, (_, a) => `after ${titleMonth(a)}`);
+	return titleMonth(s);
+}
+
+/** "A. Example" — for tight spaces such as fan-chart slices (strips Jr./Sr./II/III suffixes). */
 export function shortName(raw: string | undefined | null, max = 14): string {
 	const name = cleanName(raw)
 		.replace(/\s*\([^)]*\)/g, '')
@@ -212,7 +231,9 @@ export function shortName(raw: string | undefined | null, max = 14): string {
 		.replace(/\s{2,}/g, ' ')
 		.trim();
 	if (name.length <= max) return name;
-	const parts = name.split(' ').filter((p) => !/^(rev|capt|lt|gov|dr|mr|mrs|sir|col|gen|hon)\.?,?$/i.test(p));
+	const parts = name
+		.split(' ')
+		.filter((p) => !/^(rev|capt|lt|gov|dr|mr|mrs|sir|col|gen|hon|jr|sr|ii|iii|iv|v)\.?,?$/i.test(p));
 	if (parts.length >= 2) {
 		const last = parts[parts.length - 1]!.replace(/,$/, '');
 		const initial = parts[0]!.charAt(0);

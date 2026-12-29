@@ -327,8 +327,8 @@ export class ArchiveStore {
 		this.bundle
 			? (() => {
 					const priority = [
-						"Andy's Side",
-						"Wife's Side",
+						'Evans–Matney Side',
+						'Lomax–Grubbs Side',
 						'Revolutionary War',
 						'WWII Veterans',
 						'English Immigrants'

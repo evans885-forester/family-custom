@@ -570,7 +570,40 @@
 
 	@media (max-width: 899px) {
 		.bar {
-			padding: 4px 2px 4px 16px;
+			display: grid;
+			grid-template-columns: minmax(0, 1fr) auto auto auto auto auto 44px;
+			align-items: center;
+			padding: 4px 6px 6px 12px;
+			gap: 2px 4px;
+			max-width: 100%;
+			overflow: hidden;
+		}
+		.bar-meta {
+			grid-column: 1 / -2;
+			grid-row: 1;
+			min-width: 0;
+			overflow: hidden;
+			text-overflow: ellipsis;
+		}
+		.bar-tools {
+			display: contents;
+		}
+		.bar-tools > button[aria-label='Close viewer'] {
+			grid-column: -2 / -1;
+			grid-row: 1;
+			justify-self: end;
+			min-width: 44px;
+			min-height: 44px;
+		}
+		.bar-tools > :not([aria-label='Close viewer']) {
+			grid-row: 2;
+		}
+		.bar-tools .icon-btn,
+		.bar-tools .tool-chip {
+			min-height: 38px;
+		}
+		.bar-tools .icon-btn {
+			min-width: 38px;
 		}
 		.pct {
 			display: none;
@@ -580,16 +613,24 @@
 			max-height: 100%;
 		}
 		.nav {
-			top: auto;
-			bottom: 130px;
-			width: 44px;
+			top: 50%;
+			bottom: auto;
+			width: 40px;
 			height: 44px;
-			background: oklch(0 0 0 / 0.5);
-			translate: none;
+			background: oklch(0 0 0 / 0.55);
+			translate: 0 -50%;
+		}
+		.nav--prev {
+			left: 6px;
+		}
+		.nav--next {
+			right: 6px;
 		}
 		.caption {
 			grid-template-columns: minmax(0, 1fr);
-			padding: 12px 16px calc(14px + env(safe-area-inset-bottom, 0px));
+			max-width: 100%;
+			overflow: hidden;
+			padding: 10px 14px calc(12px + env(safe-area-inset-bottom, 0px));
 		}
 		.cap-hint {
 			display: none;
@@ -601,7 +642,7 @@
 			margin-top: 4px;
 		}
 		.cap-title {
-			font-size: 17px;
+			font-size: 16px;
 		}
 		.cap-person {
 			min-height: 40px;

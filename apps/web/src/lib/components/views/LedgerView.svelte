@@ -44,6 +44,14 @@
 		4: sig?.byTier.tier4.length ?? 0
 	});
 
+	const availableGrades = $derived(
+		GRADE_ORDER.filter((grade) =>
+			(archiveStore.bundle?.people ?? []).some(
+				(p) => !p.isRedactedPlaceholder && p.epistemic === grade
+			)
+		)
+	);
+
 	const filtered = $derived(
 		Boolean(
 			archiveStore.searchQuery.trim() ||
@@ -97,12 +105,12 @@
 			</label>
 			<select
 				class="select"
-				aria-label="Epistemic grade"
+				aria-label="Evidence strength"
 				value={archiveStore.epistemicFilter ?? ''}
 				onchange={(e) => archiveStore.setEpistemicFilter((e.currentTarget.value || null) as EpistemicGrade | null)}
 			>
-				<option value="">Any grade</option>
-				{#each GRADE_ORDER as grade (grade)}
+				<option value="">Any strength</option>
+				{#each availableGrades as grade (grade)}
 					<option value={grade}>{GRADE_LABEL[grade]}</option>
 				{/each}
 			</select>

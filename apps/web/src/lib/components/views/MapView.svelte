@@ -36,7 +36,18 @@
 	const place = $derived(archiveStore.selectedPlace);
 
 	let handle: AtlasMapHandle | null = $state(null);
-	let panelOpen = $state(!ui.isMobile);
+	let panelOpen = $state(typeof window !== 'undefined' ? window.innerWidth >= 900 : !ui.isMobile);
+	$effect(() => {
+		if (ui.isMobile) {
+			panelOpen = false;
+		}
+	});
+	// Auto-collapse the left Research panel on desktop when a Person Dossier opens
+	$effect(() => {
+		if (!ui.isMobile && archiveStore.selectedPersonId) {
+			panelOpen = false;
+		}
+	});
 	let panelTab = $state<'corridors' | 'notable'>('corridors');
 	let activeCorridorId = $state<string | null>(null);
 	let pmtilesStatus = $state<string | null>(null);
@@ -118,10 +129,11 @@
 		archiveStore.selectPlace(null);
 		if (ui.isMobile) panelOpen = false;
 		await tick();
+		if (!handle) return;
 		const bounds = new maplibregl.LngLatBounds();
 		bounds.extend(corridor.fromCoords);
 		bounds.extend(corridor.toCoords);
-		handle?.map.fitBounds(bounds, { padding: sidePadding(), maxZoom: 6.2, duration: 1100, essential: true });
+		handle.safeFitBounds(bounds, { padding: sidePadding(), maxZoom: 6.2, duration: 1100 });
 	}
 
 	$effect(() => {
@@ -493,6 +505,7 @@
 			const clusterObstacles: Box[] = [];
 			if (zoom < 3.5 && map.getLayer('found-places-cluster') && map.getSource('found-places')) {
 				const cCenter = map.getCenter();
+				if (!cCenter || !Number.isFinite(cCenter.lat) || !Number.isFinite(cCenter.lng)) return;
 				const cLat0 = (cCenter.lat * Math.PI) / 180;
 				const cLng0 = (cCenter.lng * Math.PI) / 180;
 				const isGlobe0 = archiveStore.mapProjection === 'globe';
@@ -533,7 +546,12 @@
 					top: raw.top - containerRect.top,
 					bottom: raw.bottom - containerRect.top
 				};
-				if (clashes(placed, rect, 6, 2) || (zoom < 3.5 && clashes(clusterObstacles, rect, 4, 4))) {
+				if (
+					rect.right > width - 6 ||
+					rect.left < 4 ||
+					clashes(placed, rect, 6, 2) ||
+					(zoom < 3.5 && clashes(clusterObstacles, rect, 4, 4))
+				) {
 					pin.el.classList.add('quiet');
 				} else {
 					placed.push(rect);
@@ -818,7 +836,7 @@
 	}
 
 	const QUICK_ZOOMS = [
-		{ id: 'all', label: 'All', center: null as [number, number] | null, zoom: 0 },
+		{ id: 'all', label: 'All regions', center: null as [number, number] | null, zoom: 0 },
 		{ id: 'appalachia', label: 'Appalachia', center: [-82.45, 37.85] as [number, number], zoom: 7.0 },
 		{ id: 'richland', label: 'Richland OH', center: [-82.52, 40.76] as [number, number], zoom: 8.8 },
 		{ id: 'england', label: 'England', center: [-1.5, 53.0] as [number, number], zoom: 5.4 }
@@ -1199,11 +1217,13 @@
 		<p class="key-row"><span class="key-ring"></span> Approximate county, region, or country</p>
 		<p class="key-row"><span class="key-halo"></span> Selected place’s estimated ±km area</p>
 		<p class="key-row"><span class="key-arc"></span> Active routes highlight in blue</p>
-		<label class="pmtiles">
-			<Icon name="layers" size={13} />
-			<span class="truncate">{pmtilesStatus ?? 'Add a local .pmtiles basemap'}</span>
-			<input type="file" accept=".pmtiles" class="sr-only" onchange={onPmtiles} />
-		</label>
+		{#if archiveStore.sourceKind === 'local-file'}
+			<label class="pmtiles">
+				<Icon name="layers" size={13} />
+				<span class="truncate">{pmtilesStatus ?? 'Add a local .pmtiles basemap'}</span>
+				<input type="file" accept=".pmtiles" class="sr-only" onchange={onPmtiles} />
+			</label>
+		{/if}
 	</div>
 {/snippet}
 
@@ -1211,7 +1231,12 @@
 	<!-- svelte-ignore a11y_click_events_have_key_events, a11y_no_static_element_interactions -->
 	<div class="sheet-scrim" onclick={() => (panelOpen = false)} in:fadeIn out:fadeOut></div>
 	<div class="panel-sheet" role="dialog" aria-label="Atlas research panel" in:sheetIn out:sheetOut>
-		<div class="sheet-grabber" aria-hidden="true"></div>
+		<div class="sheet-top">
+			<div class="sheet-grabber" aria-hidden="true"></div>
+			<button type="button" class="icon-btn sheet-close" aria-label="Close Atlas research panel" onclick={() => (panelOpen = false)}>
+				<Icon name="close" size={18} />
+			</button>
+		</div>
 		{@render panelBody()}
 	</div>
 {/if}
@@ -1907,13 +1932,27 @@
 		box-shadow: var(--shadow-modal);
 		overscroll-behavior: contain;
 	}
+	.sheet-top {
+		position: relative;
+		display: flex;
+		align-items: center;
+		justify-content: center;
+		min-height: 36px;
+		flex: none;
+	}
 	.sheet-grabber {
 		flex: none;
 		width: 36px;
 		height: 4px;
-		margin: 0 auto 12px;
 		border-radius: 2px;
 		background: var(--line-strong);
+	}
+	.sheet-close {
+		position: absolute;
+		right: -6px;
+		top: -4px;
+		min-width: 44px;
+		min-height: 44px;
 	}
 
 	@media (hover: hover) and (pointer: fine) {
@@ -1958,8 +1997,15 @@
 		}
 		.quick-zoom > button {
 			flex: 1 0 auto;
-			padding: 0 8px;
+			min-height: 36px;
+			padding: 0 10px;
 			font-size: 11.5px;
+		}
+		.panel-toggle,
+		.detail-head .icon-btn,
+		.play {
+			min-width: 40px;
+			min-height: 40px;
 		}
 		.cam {
 			display: none;

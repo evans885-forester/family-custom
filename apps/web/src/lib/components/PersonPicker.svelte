@@ -39,7 +39,7 @@
 		const hits: Array<{ person: PublicPerson; rank: number }> = [];
 		for (const person of people) {
 			if (person.id === excludeId) continue;
-			const name = person.displayName.toLowerCase();
+			const name = `${personDisplayName(person)} ${person.displayName}`.toLowerCase();
 			const at = name.indexOf(q);
 			if (at === -1) continue;
 			const tier = tierFor(person.id) ?? 5;

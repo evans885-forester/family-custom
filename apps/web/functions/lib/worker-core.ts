@@ -7,6 +7,7 @@ import { onRequest as middleware } from "../_middleware";
 import { onRequest as authLogout } from "../api/auth/logout";
 import { onRequest as authStatus } from "../api/auth/status";
 import { onRequest as authUnlock } from "../api/auth/unlock";
+import { onRequest as contribute } from "./contribute";
 import { onRequest as intakeDispute } from "../api/intake/dispute";
 import { onRequest as intakePull } from "../api/intake/pull";
 import { onRequest as intakeStatus } from "../api/intake/status";
@@ -51,7 +52,7 @@ export function createWorkerHandler(requiresGate: boolean) {
       };
 
       const pathname = new URL(request.url).pathname;
-      const apiHandler = API_ROUTES[pathname];
+      const routeHandler = pathname === "/contribute" ? contribute : API_ROUTES[pathname];
 
       const ctx: PagesContext = {
         request,
@@ -60,9 +61,9 @@ export function createWorkerHandler(requiresGate: boolean) {
         data: {},
         waitUntil,
         next: (input?: Request | string, init?: RequestInit) => {
-          if (input === undefined && apiHandler !== undefined) {
+          if (input === undefined && routeHandler !== undefined) {
             return Promise.resolve(
-              apiHandler({
+              routeHandler({
                 request,
                 env,
                 params: {},
