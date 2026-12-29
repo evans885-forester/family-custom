@@ -10,7 +10,7 @@
 # With nothing below enabled the site is a fully static public/demo viewer:
 # no passcode gate and no intake.
 
-name = "found-archive"
+name = "evans-family-atlas"
 pages_build_output_dir = "build"
 compatibility_date = "2026-12-01"
 
