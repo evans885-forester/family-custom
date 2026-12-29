@@ -19,7 +19,7 @@
     "verify:moon": "cd packages/oracle-moonbit && moon test",
     "verify:all": "bun run typecheck && bun run test && bun run verify:moon && bun run verify:oracle",
     "pages:dev": "cd apps/web && wrangler pages dev",
-    "pages:deploy": "bun run build && bun run packages/verify/src/canary-scan.ts --dist=apps/web/build && cd apps/web && wrangler pages deploy",
-    "pages:deploy:family": "bun run build && bun run packages/verify/src/canary-scan.ts --dist=apps/web/build --allow-family-bundle && cd apps/web && wrangler pages deploy"
+    "pages:deploy": "bun run build && bun run packages/verify/src/canary-scan.ts --dist=apps/web/build && cd apps/web && bunx wrangler pages deploy",
+    "pages:deploy:family": "bun run build && bun run packages/verify/src/canary-scan.ts --dist=apps/web/build --allow-family-bundle && cd apps/web && bunx wrangler pages deploy"
   }
 }
