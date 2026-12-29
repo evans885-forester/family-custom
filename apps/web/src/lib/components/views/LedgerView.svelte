@@ -51,6 +51,7 @@
 				archiveStore.statusFilter ||
 				archiveStore.yearRange ||
 				archiveStore.branchFilter ||
+				archiveStore.tagFilter ||
 				ui.ledgerTier
 		)
 	);
@@ -150,6 +151,20 @@
 				</button>
 			{/if}
 		</div>
+		{#if archiveStore.availableTags.length > 0}
+			<div class="tag-strip" role="group" aria-label="Cohort and side filters">
+				{#each archiveStore.availableTags as tag (tag)}
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={archiveStore.tagFilter === tag}
+						onclick={() => archiveStore.setTagFilter(archiveStore.tagFilter === tag ? null : tag)}
+					>
+						{tag}
+					</button>
+				{/each}
+			</div>
+		{/if}
 	</div>
 
 	<div class="table-wrap scroll-y">
@@ -308,6 +323,12 @@
 	}
 	.clear {
 		margin-left: auto;
+	}
+	.tag-strip {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+		padding: 0 0 10px;
 	}
 
 	.table-wrap {

@@ -462,14 +462,6 @@
 					<div class="mystery">
 						<p class="mystery-prompt serif">{mystery.prompt}</p>
 						<p class="mystery-unlock"><em>What would unlock it —</em> {mystery.whatWouldUnlock}</p>
-						<button
-							type="button"
-							class="btn btn--sm"
-							onclick={() => ui.openIntake('submit-document', { personId: person.id, mysteryId: mystery.id })}
-						>
-							<Icon name="upload" size={13} />
-							Help us solve this
-						</button>
 					</div>
 				{/each}
 			</section>
@@ -542,26 +534,6 @@
 			</section>
 		{/if}
 	</div>
-
-	{#if !person.isRedactedPlaceholder && archiveStore.sourceKind !== 'local-file'}
-		<footer class="collab">
-			<p class="kicker collab-title">Know something we don't?</p>
-			<div class="collab-row">
-				<button type="button" class="btn btn--sm" onclick={() => ui.openIntake('submit-document', { personId: person.id })}>
-					<Icon name="upload" size={14} />
-					Contribute document
-				</button>
-				<button type="button" class="btn btn--sm" onclick={() => ui.openIntake('dispute', { personId: person.id })}>
-					<Icon name="flag" size={14} />
-					Dispute a fact
-				</button>
-				<button type="button" class="btn btn--sm" onclick={() => ui.openIntake('suggest-node', { personId: person.id })}>
-					<Icon name="user-plus" size={14} />
-					Suggest relative
-				</button>
-			</div>
-		</footer>
-	{/if}
 </aside>
 
 <style>
@@ -1079,9 +1051,6 @@
 		grid-template-columns: repeat(2, minmax(0, 1fr));
 		gap: 6px;
 	}
-	.collab-row .btn:first-child {
-		grid-column: 1 / -1;
-	}
 
 	@media (hover: hover) and (pointer: fine) {
 		.place-link:hover {
@@ -1199,20 +1168,6 @@
 		}
 		.collab-row {
 			grid-template-columns: repeat(3, minmax(0, 1fr));
-		}
-		.collab-row .btn:first-child {
-			grid-column: auto;
-		}
-		.collab-row .btn {
-			flex-direction: column;
-			height: auto;
-			min-height: 52px;
-			padding: 7px 4px;
-			gap: 4px;
-			font-size: 11px;
-			white-space: normal;
-			line-height: 1.15;
-			text-align: center;
 		}
 	}
 

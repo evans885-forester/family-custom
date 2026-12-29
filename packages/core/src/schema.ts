@@ -210,6 +210,7 @@ export interface PrivateMediaItem {
   mentions: string[];
   consentedForFamilyView?: boolean;
   exifStripped?: boolean;
+  sha256?: string;
   sourceId?: string;
   date?: FuzzyDate;
   placeId?: string;
@@ -222,6 +223,7 @@ export interface PublicMediaItem {
   mimeType: string;
   caption: string;
   mentions: string[];
+  sha256?: string;
   sourceId?: string;
   date?: FuzzyDate;
   placeId?: string;

@@ -113,6 +113,9 @@
 		stepWithheld: boolean;
 		/** Ancestors hidden beyond this node (0 when its parents are drawn). */
 		beyond: number;
+		/** Downstream of a shallow weak/candidate parent link. */
+		weakDownstream: boolean;
+		weakReason: string;
 	}
 
 	const STEP_WORD = { parent: 'parent', child: 'child', spouse: 'spouse' } as const;
@@ -148,6 +151,56 @@
 		return seen.size;
 	}
 
+	const candidateParentEdges = $derived.by(() => {
+		const map = new Map<string, string>();
+		for (const rel of bundle.relationships) {
+			if (!rel.kind.endsWith('_parent')) continue;
+			if (rel.epistemic === 'candidate') {
+				map.set(rel.toId, 'Connected via candidate/unverified parent link');
+			}
+		}
+		return map;
+	});
+
+	let highlightGapGen = $state<number | null>(null);
+
+	const genCompleteness = $derived.by(() => {
+		const gens = [2, 3, 4, 5, 6];
+		return gens.map((g) => {
+			const people = bundle.people.filter(
+				(p) => !p.isLiving && !p.isRedactedPlaceholder && p.generation === g
+			);
+			const solid = people.filter(
+				(p) => p.epistemic === 'verified' || p.epistemic === 'documented'
+			).length;
+			const open = people.length - solid;
+			const total = people.length;
+			return {
+				gen: g,
+				total,
+				solid,
+				open,
+				solidPct: total > 0 ? Math.round((solid / total) * 100) : 0,
+				openPct: total > 0 ? Math.round((open / total) * 100) : 0,
+				firstGapId:
+					people.find((p) => p.epistemic !== 'verified' && p.epistemic !== 'documented')?.id ?? null
+			};
+		});
+	});
+
+	function toggleGapGen(g: number, firstGapId: string | null) {
+		if (highlightGapGen === g) {
+			highlightGapGen = null;
+			return;
+		}
+		highlightGapGen = g;
+		if (depth !== 'auto' && typeof depth === 'number' && depth < g) depth = g;
+		else if (depth === 'auto' && autoDepth < g) depth = g;
+		if (firstGapId) {
+			requestAnimationFrame(() => jumpTo(firstGapId, false));
+		}
+	}
+
 	const vnodes = $derived.by<VNode[]>(() => {
 		const steps = layout.relationshipPath?.steps ?? [];
 		return layout.nodes.map((node, index) => {
@@ -169,6 +222,14 @@
 				node.parentOccurrenceIds.length === 0 &&
 				!node.isRepeatOccurrence &&
 				mode !== 'descendant';
+			const weakTags = (person.tags ?? []).filter((t) => t.startsWith('weak-link:'));
+			const hasWeakTag = (person.tags ?? []).includes('weak-link-downstream');
+			const candReason = candidateParentEdges.get(person.id);
+			const weakDownstream = !person.isRedactedPlaceholder && (hasWeakTag || Boolean(candReason));
+			const weakReason =
+				weakTags.length > 0
+					? weakTags.map((t) => t.replace(/^weak-link:/, 'Fortify connector: ')).join(' · ')
+					: (candReason ?? '');
 			return {
 				node,
 				id: node.occurrenceId,
@@ -184,7 +245,9 @@
 				step: step ? STEP_WORD[step.direction] : '',
 				stepGrade: stepWithheld ? undefined : step?.epistemic,
 				stepWithheld,
-				beyond: atEdge ? ancestorCount(person.id) : 0
+				beyond: atEdge ? ancestorCount(person.id) : 0,
+				weakDownstream,
+				weakReason
 			};
 		});
 	});
@@ -1197,14 +1260,6 @@
 										<Icon name="target" size={13} />
 										Inspect link
 									</button>
-									<button
-										type="button"
-										class="btn btn--sm btn--primary"
-										onclick={() => ui.openIntake('submit-document', { personId: weakest.subject.id })}
-									>
-										<Icon name="upload" size={13} />
-										Contribute evidence
-									</button>
 								</span>
 							</div>
 						{/if}
@@ -1238,8 +1293,10 @@
 										'rung-card',
 										i === 0 && 'root',
 										i === vnodes.length - 1 && i > 0 && 'target',
-										archiveStore.selectedPersonId === v.node.personId && 'selected'
+										archiveStore.selectedPersonId === v.node.personId && 'selected',
+										v.weakDownstream && 'weak-downstream'
 									]}
+									title={v.weakDownstream ? v.weakReason : undefined}
 									data-tier={v.tier}
 									data-bars={v.conf.bars}
 									onclick={() => ui.openPerson(v.node.personId)}
@@ -1348,8 +1405,13 @@
 							archiveStore.selectedPersonId === v.node.personId && 'selected',
 							lineage.nodes.has(v.id) && 'lineage',
 							v.node.isRepeatOccurrence && 'repeat',
-							v.node.person.isRedactedPlaceholder && 'protected'
+							v.node.person.isRedactedPlaceholder && 'protected',
+							v.weakDownstream && 'weak-downstream',
+							highlightGapGen !== null && v.node.person.generation === highlightGapGen && v.conf.epistemic !== 'verified' && v.conf.epistemic !== 'documented' && 'gap-focus',
+							highlightGapGen !== null && !(v.node.person.generation === highlightGapGen && v.conf.epistemic !== 'verified' && v.conf.epistemic !== 'documented') && 'gap-dim'
 						]}
+						data-weak={v.weakDownstream ? 'true' : undefined}
+						title={v.weakDownstream ? v.weakReason : undefined}
 						data-bars={v.conf.bars}
 						data-grade={v.conf.epistemic}
 						data-tier={v.tier}
@@ -1578,6 +1640,26 @@
 			{/if}
 		</div>
 
+		{/if}
+
+		{#if !isPath && genCompleteness.some((g) => g.total > 0)}
+			<div class="gen-strip float" data-no-pan role="group" aria-label="Generation completeness G2 to G6">
+				{#each genCompleteness as item (item.gen)}
+					<button
+						type="button"
+						class={['gen-pill', highlightGapGen === item.gen && 'on', item.open === 0 && 'full']}
+						aria-pressed={highlightGapGen === item.gen}
+						title="G{item.gen}: {item.solid} verified/documented, {item.open} open gaps (click to highlight)"
+						onclick={() => toggleGapGen(item.gen, item.firstGapId)}
+					>
+						<span class="gen-pill-top num"><b>G{item.gen}</b><span>{item.solid}/{item.total}</span></span>
+						<span class="gen-pill-bar" aria-hidden="true">
+							<i class="solid" style:width="{item.solidPct}%"></i>
+							<i class="open" style:width="{item.openPct}%"></i>
+						</span>
+					</button>
+				{/each}
+			</div>
 		{/if}
 
 		<!-- Legend -->
@@ -1885,6 +1967,87 @@
 		border-style: dotted;
 		background: var(--sunken);
 		color: var(--ink-3);
+	}
+	.node.weak-downstream:not(.root):not(.selected),
+	.rung-card.weak-downstream:not(.root):not(.selected) {
+		border-style: dashed;
+		border-width: 1.5px;
+		border-color: var(--ink-3);
+	}
+	.node.gap-dim {
+		opacity: 0.24;
+	}
+	.node.gap-focus {
+		outline: calc(2px / var(--k)) solid var(--accent);
+		outline-offset: calc(2px / var(--k));
+		z-index: 3;
+	}
+	.gen-strip {
+		position: absolute;
+		top: 12px;
+		right: 16px;
+		z-index: 8;
+		display: flex;
+		align-items: center;
+		gap: 4px;
+		padding: 5px;
+		border-radius: var(--r-md);
+		background: var(--surface);
+	}
+	.gen-pill {
+		display: flex;
+		flex-direction: column;
+		gap: 3px;
+		min-width: 58px;
+		padding: 4px 7px;
+		border: 1px solid var(--line);
+		border-radius: var(--r-xs);
+		background: var(--paper);
+		text-align: left;
+		transition: border-color 120ms ease-out, background-color 120ms ease-out;
+	}
+	.gen-pill.on {
+		border-color: var(--accent);
+		background: var(--accent-soft);
+	}
+	.gen-pill-top {
+		display: flex;
+		justify-content: space-between;
+		gap: 6px;
+		font-size: 10px;
+		color: var(--ink-2);
+	}
+	.gen-pill-bar {
+		display: flex;
+		height: 5px;
+		width: 100%;
+		overflow: hidden;
+		border-radius: 2px;
+		background: var(--sunken);
+	}
+	.gen-pill-bar .solid {
+		background: var(--ink);
+	}
+	.gen-pill-bar .open {
+		background: repeating-linear-gradient(
+			-45deg,
+			var(--ink-3) 0 2px,
+			transparent 2px 5px
+		);
+		opacity: 0.55;
+	}
+	@media (max-width: 899px) {
+		.gen-strip {
+			top: 8px;
+			left: 8px;
+			right: 8px;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.gen-pill {
+			flex: 1 0 auto;
+			min-width: 54px;
+		}
 	}
 	/* Significance → the blue. */
 	.node[data-tier='1'] {

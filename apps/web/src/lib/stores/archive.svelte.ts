@@ -181,6 +181,7 @@ export class ArchiveStore {
 	searchQuery = $state<string>('');
 	yearRange = $state<[number, number] | null>(null);
 	branchFilter = $state<string | null>(null);
+	tagFilter = $state<string | null>(null);
 	epistemicFilter = $state<EpistemicGrade | null>(null);
 	statusFilter = $state<ResearchStatus | null>(null);
 	ledgerSortBy = $state<LedgerSortField>('generation');
@@ -223,6 +224,7 @@ export class ArchiveStore {
 			? computeTimelineBuckets(this.bundle, {
 					yearRange: this.yearRange,
 					branch: this.branchFilter,
+					tag: this.tagFilter,
 					epistemic: this.epistemicFilter,
 					search: this.searchQuery
 				})
@@ -233,7 +235,8 @@ export class ArchiveStore {
 		this.bundle
 			? computeRankedCorridors(this.bundle, {
 					yearRange: this.yearRange,
-					branch: this.branchFilter
+					branch: this.branchFilter,
+					tag: this.tagFilter
 				})
 			: []
 	);
@@ -262,6 +265,7 @@ export class ArchiveStore {
 			? computeLedgerRows(this.bundle, {
 					search: this.searchQuery,
 					branch: this.branchFilter,
+					tag: this.tagFilter,
 					epistemic: this.epistemicFilter,
 					status: this.statusFilter,
 					yearRange: this.yearRange,
@@ -316,6 +320,29 @@ export class ArchiveStore {
 							.filter((b): b is string => Boolean(b))
 					)
 				).sort((a, b) => a.localeCompare(b))
+			: []
+	);
+
+	readonly availableTags = $derived<string[]>(
+		this.bundle
+			? (() => {
+					const priority = [
+						"Andy's Side",
+						"Wife's Side",
+						'Revolutionary War',
+						'WWII Veterans',
+						'English Immigrants'
+					];
+					const found = new Set<string>();
+					for (const p of this.bundle.people) {
+						for (const t of p.tags ?? []) {
+							const clean = t.trim();
+							if (!clean || clean.toLowerCase().startsWith('weak-link')) continue;
+							found.add(clean);
+						}
+					}
+					return priority.filter((t) => found.has(t));
+				})()
 			: []
 	);
 
@@ -684,6 +711,10 @@ export class ArchiveStore {
 		this.branchFilter = branch;
 	}
 
+	setTagFilter(tag: string | null): void {
+		this.tagFilter = tag;
+	}
+
 	setEpistemicFilter(grade: EpistemicGrade | null): void {
 		this.epistemicFilter = grade;
 	}
@@ -696,6 +727,7 @@ export class ArchiveStore {
 		this.searchQuery = '';
 		this.yearRange = null;
 		this.branchFilter = null;
+		this.tagFilter = null;
 		this.epistemicFilter = null;
 		this.statusFilter = null;
 	}

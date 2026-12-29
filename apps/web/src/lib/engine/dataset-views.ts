@@ -74,6 +74,7 @@ export interface TimelineFilter {
 	yearRange?: [number, number] | null;
 	kinds?: EventKind[];
 	branch?: string | null;
+	tag?: string | null;
 	epistemic?: EpistemicGrade | null;
 	search?: string;
 }
@@ -139,6 +140,7 @@ export type LedgerSortField =
 export interface LedgerOptions {
 	search?: string;
 	branch?: string | null;
+	tag?: string | null;
 	epistemic?: EpistemicGrade | null;
 	status?: ResearchStatus | null;
 	yearRange?: [number, number] | null;
@@ -407,7 +409,15 @@ export function computeTimelineBuckets(
 	const { peopleById, placesById } = indexBundle(bundle);
 	const kindSet = filter.kinds && filter.kinds.length > 0 ? new Set(filter.kinds) : null;
 	const branchLower = filter.branch?.trim().toLowerCase() || null;
+	const tagLower = filter.tag?.trim().toLowerCase() || null;
 	const searchLower = filter.search?.trim().toLowerCase() || null;
+	const tagMatchIds = tagLower
+		? new Set(
+				bundle.people
+					.filter((p) => (p.tags ?? []).some((t) => t.toLowerCase() === tagLower))
+					.map((p) => p.id)
+			)
+		: null;
 
 	const items: TimelineItem[] = [];
 
@@ -464,6 +474,9 @@ export function computeTimelineBuckets(
 		if (kindSet && !kindSet.has(item.kind)) return false;
 		if (filter.epistemic && item.epistemic !== filter.epistemic) return false;
 		if (branchLower && !item.people.some((p) => (p.branch ?? '').toLowerCase() === branchLower)) {
+			return false;
+		}
+		if (tagMatchIds && !item.people.some((p) => tagMatchIds.has(p.id))) {
 			return false;
 		}
 		if (filter.yearRange && item.year !== undefined) {
@@ -534,10 +547,11 @@ export function computeTimelineBuckets(
 
 export function computeRankedCorridors(
 	bundle: PublishedBundle,
-	filter: { yearRange?: [number, number] | null; branch?: string | null } = {}
+	filter: { yearRange?: [number, number] | null; branch?: string | null; tag?: string | null } = {}
 ): RankedCorridor[] {
 	const { peopleById } = indexBundle(bundle);
 	const branchLower = filter.branch?.trim().toLowerCase() || null;
+	const tagLower = filter.tag?.trim().toLowerCase() || null;
 
 	const ranked: RankedCorridor[] = [];
 
@@ -545,9 +559,10 @@ export function computeRankedCorridors(
 		const people = corridor.personIds
 			.map((id) => peopleById.get(id))
 			.filter((p): p is PublicPerson => Boolean(p))
-			.filter((p) => !branchLower || (p.branch ?? '').toLowerCase() === branchLower);
+			.filter((p) => !branchLower || (p.branch ?? '').toLowerCase() === branchLower)
+			.filter((p) => !tagLower || (p.tags ?? []).some((t) => t.toLowerCase() === tagLower));
 
-		if (branchLower && people.length === 0) continue;
+		if ((branchLower || tagLower) && people.length === 0) continue;
 
 		if (filter.yearRange) {
 			const [minY, maxY] = filter.yearRange;
@@ -568,7 +583,7 @@ export function computeRankedCorridors(
 
 		ranked.push({
 			...corridor,
-			count: branchLower ? people.length : corridor.count,
+			count: branchLower || tagLower ? people.length : corridor.count,
 			distanceKm: haversineKm(corridor.fromCoords, corridor.toCoords),
 			isTransatlantic,
 			spanLabel,
@@ -777,11 +792,13 @@ export function computeLedgerRows(
 	const { placesById } = indexBundle(bundle);
 	const searchLower = options.search?.trim().toLowerCase() || null;
 	const branchLower = options.branch?.trim().toLowerCase() || null;
+	const tagLower = options.tag?.trim().toLowerCase() || null;
 
 	const rows: LedgerRow[] = [];
 
 	for (const p of bundle.people) {
 		if (branchLower && (p.branch ?? '').toLowerCase() !== branchLower) continue;
+		if (tagLower && !(p.tags ?? []).some((t) => t.toLowerCase() === tagLower)) continue;
 		if (options.epistemic && p.epistemic !== options.epistemic) continue;
 		if (options.status && p.researchStatus !== options.status) continue;
 

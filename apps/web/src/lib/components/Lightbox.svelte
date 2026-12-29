@@ -16,10 +16,14 @@
 		item.mentions.map((id) => personById(id)).filter((p) => p !== undefined)
 	);
 
-	// Zoom & pan live in screen space around the image centre.
+	// Zoom, pan, rotation & forensic enhancement live in screen space.
 	let scale = $state(1);
 	let tx = $state(0);
 	let ty = $state(0);
+	let rotation = $state(0);
+	let enhanced = $state(false);
+	let hashCopied = $state(false);
+	let copyTimer: ReturnType<typeof setTimeout> | undefined;
 	let dragging = $state(false);
 	let loaded = $state(false);
 	/** The file is missing or is not an image the browser can decode. */
@@ -32,11 +36,30 @@
 		scale = 1;
 		tx = 0;
 		ty = 0;
+		rotation = 0;
+		enhanced = false;
+	}
+
+	function rotate90() {
+		rotation = (rotation + 90) % 360;
+	}
+
+	async function copySha256() {
+		if (!item.sha256) return;
+		try {
+			await navigator.clipboard.writeText(item.sha256);
+			hashCopied = true;
+			clearTimeout(copyTimer);
+			copyTimer = setTimeout(() => (hashCopied = false), 1800);
+		} catch {
+			// Ignore clipboard permission errors in headless/insecure contexts
+		}
 	}
 
 	$effect(() => {
 		void box.index;
 		reset();
+		hashCopied = false;
 		loaded = false;
 		failed = false;
 	});
@@ -144,6 +167,8 @@
 			scale = Math.max(1, scale / 1.4);
 			if (scale === 1) reset();
 		} else if (event.key === '0') reset();
+		else if ((event.key === 'r' || event.key === 'R') && !pdf && !failed) rotate90();
+		else if ((event.key === 'e' || event.key === 'E') && !pdf && !failed) enhanced = !enhanced;
 	}
 
 	function openPerson(personId: string) {
@@ -173,6 +198,19 @@
 		</p>
 		<div class="bar-tools">
 			{#if !pdf && !failed}
+				<button type="button" class="icon-btn" aria-label="Rotate 90 degrees" title="Rotate 90° (R)" onclick={rotate90}>
+					<Icon name="rotate" size={16} />
+				</button>
+				<button
+					type="button"
+					class={['tool-chip', enhanced && 'on']}
+					aria-pressed={enhanced}
+					aria-label="Enhance cursive readability"
+					title="High-contrast grayscale readability toggle (E)"
+					onclick={() => (enhanced = !enhanced)}
+				>
+					Enhance
+				</button>
 				<button type="button" class="icon-btn" aria-label="Zoom out" disabled={!zoomed} onclick={() => { scale = Math.max(1, scale / 1.5); if (scale === 1) reset(); }}>
 					<Icon name="minus" size={16} />
 				</button>
@@ -225,7 +263,7 @@
 		{:else}
 			{#key item.id}
 				<img
-					class={['image', loaded && 'loaded']}
+					class={['image', loaded && 'loaded', enhanced && 'enhanced']}
 					src={item.src}
 					alt={prettyCaption(item.caption)}
 					draggable="false"
@@ -234,7 +272,7 @@
 						failed = true;
 						reset();
 					}}
-					style:transform="translate({tx}px, {ty}px) scale({scale})"
+					style:transform="translate({tx}px, {ty}px) scale({scale}) rotate({rotation}deg)"
 				/>
 			{/key}
 			{#if !loaded}<span class="loading"><Icon name="spinner" size={20} spin /></span>{/if}
@@ -266,8 +304,19 @@
 				{#if mentioned.length > 6}<span class="num cap-more">+{mentioned.length - 6}</span>{/if}
 			</div>
 		{/if}
+		{#if item.sha256}
+			<button
+				type="button"
+				class="sha-badge num"
+				title="Full SHA-256: {item.sha256} — click to copy"
+				onclick={copySha256}
+			>
+				<Icon name={hashCopied ? 'check' : 'shield'} size={12} />
+				<span>{hashCopied ? 'SHA-256 copied' : `SHA-256 ${item.sha256.slice(0, 12)}…`}</span>
+			</button>
+		{/if}
 		{#if !pdf && !failed}
-			<p class="cap-hint kicker">{zoomed ? 'Drag to pan · click to reset' : 'Click to zoom'}</p>
+			<p class="cap-hint kicker">{zoomed ? 'Drag to pan · click to reset' : 'Click to zoom · R rotate · E enhance'}</p>
 		{/if}
 	</footer>
 </div>
@@ -321,6 +370,45 @@
 		text-align: center;
 		font-size: 11px;
 		color: var(--lb-dim);
+	}
+	.tool-chip {
+		height: 28px;
+		padding: 0 9px;
+		margin: 0 4px;
+		border: 1px solid var(--lb-line);
+		border-radius: var(--r-sm);
+		font-size: 11.5px;
+		font-weight: 500;
+		color: var(--lb-dim);
+		transition: color 120ms ease-out, border-color 120ms ease-out, background-color 120ms ease-out;
+	}
+	.tool-chip.on {
+		border-color: var(--lb-ink);
+		background: oklch(1 0 0 / 0.16);
+		color: var(--lb-ink);
+	}
+	.image.enhanced {
+		filter: grayscale(1) contrast(1.55) brightness(1.06);
+	}
+	.sha-badge {
+		grid-column: 2;
+		grid-row: 2;
+		justify-self: end;
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		height: 26px;
+		padding: 0 9px;
+		border: 1px solid var(--lb-line);
+		border-radius: var(--r-xs);
+		font-size: 10.5px;
+		color: var(--lb-dim);
+		white-space: nowrap;
+		transition: color 120ms ease-out, border-color 120ms ease-out;
+	}
+	.sha-badge:hover {
+		color: var(--lb-ink);
+		border-color: var(--lb-ink);
 	}
 
 	.stage {
@@ -505,6 +593,12 @@
 		}
 		.cap-hint {
 			display: none;
+		}
+		.sha-badge {
+			grid-column: 1;
+			grid-row: auto;
+			justify-self: start;
+			margin-top: 4px;
 		}
 		.cap-title {
 			font-size: 17px;

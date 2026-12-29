@@ -372,6 +372,7 @@ export function projectToPublicBundle(
         mimeType: m.mimeType,
         caption,
         mentions: m.mentions.slice(),
+        sha256: m.sha256 && /^[0-9a-f]{64}$/i.test(m.sha256) ? m.sha256.toLowerCase() : undefined,
         sourceId: m.sourceId && sourceIds.has(m.sourceId) ? m.sourceId : undefined,
         date: hasLiving ? undefined : date(m.date),
         placeId: hasLiving ? undefined : place(m.placeId),

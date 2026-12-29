@@ -184,7 +184,12 @@ const fields: Record<string, Rule> = {
         caption: string,
         mentions: ids,
       },
-      { sourceId: id, date, placeId: id },
+      {
+        sha256: (v) => typeof v === "string" && /^[0-9a-f]{64}$/i.test(v),
+        sourceId: id,
+        date,
+        placeId: id,
+      },
     ),
   ),
   stories: array(

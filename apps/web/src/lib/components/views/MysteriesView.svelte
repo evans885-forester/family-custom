@@ -75,17 +75,15 @@
 	<div class="page">
 		<header class="head">
 			<div>
-				<p class="kicker">Open questions</p>
-				<h1 class="display">Help us solve this</h1>
+				<p class="kicker">Read-only research queue</p>
+				<h1 class="display">Open Research Questions</h1>
 			</div>
 			<p class="head-note serif">
 				{#if view.all.length === 0}
-					No open questions are recorded for this archive yet. When the paper trail runs out, the
-					missing record is named here so the family can look for it.
+					No open research questions are recorded for this archive.
 				{:else}
-					{fmtInt(view.all.length)} places where the paper trail runs out. Each names the record
-					that would close it — a certificate in a drawer, a line in a family Bible, a photograph
-					with writing on the back.
+					{fmtInt(view.all.length)} places where the paper trail currently pauses. Each note is
+					read-only and documents the specific record that would unlock the next step.
 				{/if}
 			</p>
 		</header>
@@ -158,13 +156,6 @@
 						<span class="card-actions">
 							<button type="button" class="btn btn--sm btn--ghost" onclick={() => ui.showInTree(m.personId)}>
 								<Icon name="tree" size={13} /> Tree
-							</button>
-							<button
-								type="button"
-								class="btn btn--sm btn--primary"
-								onclick={() => ui.openIntake('submit-document', { personId: m.personId, mysteryId: m.id })}
-							>
-								<Icon name="upload" size={13} /> I have a record
 							</button>
 						</span>
 					</div>

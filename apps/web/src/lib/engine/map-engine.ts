@@ -34,6 +34,7 @@ export type AtlasMapProjection = 'globe' | 'mercator';
 export interface AtlasMapFilters {
 	yearRange?: [number, number] | null;
 	branch?: string | null;
+	tag?: string | null;
 	epistemic?: EpistemicGrade | null;
 	selectedPersonId?: string | null;
 	selectedPlaceId?: string | null;
@@ -640,7 +641,7 @@ function buildOfflineStyle(
 				type: 'geojson',
 				data: EMPTY_FC,
 				cluster: true,
-				clusterMaxZoom: 4,
+				clusterMaxZoom: 6,
 				clusterRadius: 28
 			},
 			'found-selected-place': {
@@ -666,6 +667,7 @@ function buildFilteredMapGeoJson(
 } {
 	const yearRange = filters.yearRange ?? null;
 	const branchFilter = filters.branch?.trim().toLowerCase() || null;
+	const tagFilter = filters.tag?.trim().toLowerCase() || null;
 	const epistemicFilter = filters.epistemic ?? null;
 	const selectedPersonId = filters.selectedPersonId ?? null;
 	const selectedPlaceId = filters.selectedPlaceId ?? null;
@@ -675,6 +677,7 @@ function buildFilteredMapGeoJson(
 	const matchingPeople = new Map<string, EpistemicGrade>();
 	for (const person of bundle.people) {
 		if (branchFilter && (person.branch ?? '').toLowerCase() !== branchFilter) continue;
+		if (tagFilter && !(person.tags ?? []).some((t) => t.toLowerCase() === tagFilter)) continue;
 		if (epistemicFilter && person.epistemic !== epistemicFilter) continue;
 
 		if (yearRange) {
@@ -759,7 +762,7 @@ function buildFilteredMapGeoJson(
 		}
 	}
 
-	const hasActiveFilters = Boolean(yearRange || branchFilter || epistemicFilter);
+	const hasActiveFilters = Boolean(yearRange || branchFilter || tagFilter || epistemicFilter);
 
 	const placeFeatures: GeoJSON.Feature<GeoJSON.Point>[] = [];
 	const selectedPlaceFeatures: GeoJSON.Feature<GeoJSON.Point>[] = [];

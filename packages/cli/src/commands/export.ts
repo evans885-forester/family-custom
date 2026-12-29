@@ -60,6 +60,8 @@ export function checkExportedBundle(
 
   const visit = (value: unknown, path: string) => {
     if (typeof value === "string") {
+      // A validated 64-char lowercase hex SHA-256 digest can randomly contain 10 consecutive digits.
+      if (path.endsWith(".sha256") && /^[0-9a-f]{64}$/i.test(value)) return;
       for (const finding of scanTextForPii(value, names).findings) {
         findings.push({ kind: finding.kind, path, excerpt: mask(finding.match) });
       }

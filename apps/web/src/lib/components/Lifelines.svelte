@@ -177,8 +177,9 @@
 
 		for (const { life, i } of picks.sort((a, b) => b.i - a.i)) {
 			const y0 = y(i);
-			const width = life.name.length * (life.tier === 1 ? 8.4 : 7.2) + 18 + (narrow ? 0 : 92);
-			const need = Math.min(width, 132);
+			const nameWidth = life.name.length * (life.tier === 1 ? 8.8 : 7.4) + 22;
+			const dateWidth = narrow ? 0 : 88;
+			const need = nameWidth;
 
 			const ry = Math.min(floorRight, y0);
 			let edge = x2(life);
@@ -190,14 +191,27 @@
 			const ly = Math.min(floorLeft, y0);
 			let lead = x1(life);
 			const [la, lb] = rowsNear(ly);
-			for (let k = la; k <= lb; k++) lead = Math.min(lead, x1(lives[k]!));
-			const lx = lead - offset;
+			for (let k = la; k <= lb; k++) {
+				if (Math.abs(k - i) <= 1) lead = Math.min(lead, x1(lives[k]!));
+			}
+			let lx = lead - offset;
 			// A name on the left must stop short of the masthead it would run under.
 			const mastheadW = reserve && ly - 14 < reserve.h ? reserve.w : 0;
-			const roomLeft = lx - 2 - mastheadW;
+			let roomLeft = lx - 2 - mastheadW;
+			// If neighbor lines pushed a left callout too close to the masthead, anchor to the life's own start.
+			if (roomLeft < need && x1(life) - offset - 2 - mastheadW >= need) {
+				lx = x1(life) - offset;
+				roomLeft = lx - 2 - mastheadW;
+			}
 			const rightClear = !reserve || ry - 14 >= reserve.h || rx >= reserve.w;
 
-			if (rightClear && ry >= 11 && (roomRight >= need || roomRight >= roomLeft) && roomRight >= 72) {
+			if (rightClear && ry >= 11 && (roomRight >= need + dateWidth || roomRight >= roomLeft) && roomRight >= need) {
+				out.push({ life, side: 'right', x0: x2(life), y0, lx: rx, ly: ry, max: roomRight, plain });
+				floorRight = ry - gap;
+			} else if (ly >= 11 && roomLeft >= need) {
+				out.push({ life, side: 'left', x0: x1(life), y0, lx, ly, max: roomLeft, plain });
+				floorLeft = ly - gap;
+			} else if (rightClear && ry >= 11 && roomRight >= 72) {
 				out.push({ life, side: 'right', x0: x2(life), y0, lx: rx, ly: ry, max: roomRight, plain });
 				floorRight = ry - gap;
 			} else if (ly >= 11 && roomLeft >= 72) {
@@ -348,8 +362,8 @@
 						{#if c.life.tier === 1 || c.life.tier === 2}
 							<TierMark tier={c.life.tier} size={9} />
 						{/if}
-						<span class="who truncate">{c.life.name}</span>
-						{#if !narrow}<span class="when num">{c.plain ? 'earliest · ' : ''}{lifespan(c.life.person)}</span>{/if}
+						<span class="who">{c.life.name}</span>
+						{#if !narrow && c.max >= c.life.name.length * (c.life.tier === 1 ? 8.8 : 7.4) + 100}<span class="when num">{c.plain ? 'earliest · ' : ''}{lifespan(c.life.person)}</span>{/if}
 					</button>
 				{/each}
 

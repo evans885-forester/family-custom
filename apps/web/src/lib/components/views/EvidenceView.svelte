@@ -157,13 +157,6 @@
 					<li class="empty serif">
 						{#if bundle.media.length === 0}
 							No scans or photographs are attached to this archive yet.
-							<button
-								type="button"
-								class="btn empty-cta"
-								onclick={() => ui.openIntake('submit-document', {})}
-							>
-								<Icon name="upload" size={14} /> Contribute the first document
-							</button>
 						{:else}
 							No evidence matches these filters.
 						{/if}
@@ -402,11 +395,6 @@
 		padding: 48px 0;
 		font-size: 20px;
 		color: var(--ink-3);
-	}
-	.empty-cta {
-		display: flex;
-		margin-top: 18px;
-		font-family: var(--font-sans);
 	}
 	.more {
 		margin: 24px 0 72px;

@@ -72,29 +72,8 @@ const STATIC_FALLBACK_STATUS: IntakeStatus = {
 };
 
 export async function fetchIntakeStatus(): Promise<IntakeStatus> {
-	try {
-		const res = await fetch('/api/intake/status', {
-			method: 'GET',
-			headers: { Accept: 'application/json' },
-			credentials: 'same-origin'
-		});
-		if (!res.ok) return { ...STATIC_FALLBACK_STATUS };
-		const contentType = res.headers.get('content-type') ?? '';
-		if (!contentType.includes('application/json')) return { ...STATIC_FALLBACK_STATUS };
-		const data = (await res.json()) as Partial<IntakeStatus>;
-		return {
-			intakeEnabled: Boolean(data.intakeEnabled),
-			authRequired: Boolean(data.authRequired),
-			authenticated: Boolean(data.authenticated),
-			mode: data.intakeEnabled ? 'worker' : 'static',
-			maxUploadBytes: typeof data.maxUploadBytes === 'number' ? data.maxUploadBytes : undefined,
-			maxRequestBytes: typeof data.maxRequestBytes === 'number' ? data.maxRequestBytes : undefined,
-			maxFiles: typeof data.maxFiles === 'number' ? data.maxFiles : undefined,
-			acceptedTypes: Array.isArray(data.acceptedTypes) ? data.acceptedTypes : undefined
-		};
-	} catch {
-		return { ...STATIC_FALLBACK_STATUS };
-	}
+	// Display-first static fork: never probe /api/intake/status (avoids 404 console noise).
+	return { ...STATIC_FALLBACK_STATUS };
 }
 
 export async function unlockFamilyAccess(

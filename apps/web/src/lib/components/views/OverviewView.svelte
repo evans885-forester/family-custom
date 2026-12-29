@@ -137,11 +137,6 @@
 					<button type="button" class="btn btn--primary btn--lg" onclick={() => ui.go('tree')}>
 						Explore the tree
 					</button>
-					{#if archiveStore.sourceKind !== 'local-file'}
-						<button type="button" class="btn btn--lg" onclick={() => ui.openIntake('submit-document')}>
-							Contribute a document
-						</button>
-					{/if}
 				</div>
 			</div>
 		</section>
@@ -331,13 +326,6 @@
 											{genLabel(m.generation)}{#if m.regionHint}&ensp;·&ensp;{shortPlace(m.regionHint, 2)}{/if}
 										</span>
 										<span class="mystery-unlock">{m.whatWouldUnlock}</span>
-									</button>
-									<button
-										type="button"
-										class="btn btn--sm clue"
-										onclick={() => ui.openIntake('submit-document', { personId: m.personId, mysteryId: m.id })}
-									>
-										Add a clue
 									</button>
 								</li>
 							{/each}
@@ -1082,9 +1070,6 @@
 			grid-template-columns: minmax(0, 1fr);
 			gap: 0;
 			padding-bottom: 12px;
-		}
-		.clue {
-			justify-self: start;
 		}
 		.foot .link {
 			display: inline;

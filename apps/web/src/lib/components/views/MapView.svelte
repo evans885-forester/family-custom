@@ -49,10 +49,12 @@
 	const placePersonCounts = $derived.by(() => {
 		const yearRange = archiveStore.yearRange;
 		const branchFilter = archiveStore.branchFilter?.trim().toLowerCase() || null;
+		const tagFilter = archiveStore.tagFilter?.trim().toLowerCase() || null;
 		const epistemicFilter = archiveStore.epistemicFilter;
 		const matchingIds = new Set<string>();
 		for (const person of bundle.people) {
 			if (branchFilter && (person.branch ?? '').toLowerCase() !== branchFilter) continue;
+			if (tagFilter && !(person.tags ?? []).some((t) => t.toLowerCase() === tagFilter)) continue;
 			if (epistemicFilter && person.epistemic !== epistemicFilter) continue;
 			if (yearRange) {
 				const [minY, maxY] = yearRange;
@@ -487,6 +489,34 @@
 			const showPlaceContext = zoom >= 3.5;
 			const compactGlyph = zoom >= 5.5;
 
+			// Collect visible cluster boxes at low zoom so Tier I pin labels avoid overlapping the badge.
+			const clusterObstacles: Box[] = [];
+			if (zoom < 3.5 && map.getLayer('found-places-cluster') && map.getSource('found-places')) {
+				const cCenter = map.getCenter();
+				const cLat0 = (cCenter.lat * Math.PI) / 180;
+				const cLng0 = (cCenter.lng * Math.PI) / 180;
+				const isGlobe0 = archiveStore.mapProjection === 'globe';
+				const raw0 = [
+					...map.queryRenderedFeatures({ layers: ['found-places-cluster'] }),
+					...map.querySourceFeatures('found-places', { filter: ['has', 'point_count'] })
+				];
+				for (const feat of raw0) {
+					if (feat.geometry.type !== 'Point') continue;
+					const [lng, lat] = feat.geometry.coordinates;
+					if (typeof lng !== 'number' || typeof lat !== 'number') continue;
+					if (isGlobe0) {
+						const pLat = (lat * Math.PI) / 180;
+						const pLng = (lng * Math.PI) / 180;
+						const dot =
+							Math.sin(cLat0) * Math.sin(pLat) +
+							Math.cos(cLat0) * Math.cos(pLat) * Math.cos(pLng - cLng0);
+						if (dot < 0.08) continue;
+					}
+					const pt = map.project([lng, lat]);
+					clusterObstacles.push({ left: pt.x - 18, right: pt.x + 18, top: pt.y - 18, bottom: pt.y + 18 });
+				}
+			}
+
 			for (const pin of pins) {
 				pin.el.classList.toggle('show-place', showPlaceContext);
 				pin.el.classList.toggle('compact-glyph', compactGlyph);
@@ -503,7 +533,7 @@
 					top: raw.top - containerRect.top,
 					bottom: raw.bottom - containerRect.top
 				};
-				if (clashes(placed, rect, 6, 2)) {
+				if (clashes(placed, rect, 6, 2) || (zoom < 3.5 && clashes(clusterObstacles, rect, 4, 4))) {
 					pin.el.classList.add('quiet');
 				} else {
 					placed.push(rect);
@@ -786,6 +816,24 @@
 	function setGrade(grade: EpistemicGrade | null) {
 		archiveStore.setEpistemicFilter(grade);
 	}
+
+	const QUICK_ZOOMS = [
+		{ id: 'all', label: 'All', center: null as [number, number] | null, zoom: 0 },
+		{ id: 'appalachia', label: 'Appalachia', center: [-82.45, 37.85] as [number, number], zoom: 7.0 },
+		{ id: 'richland', label: 'Richland OH', center: [-82.52, 40.76] as [number, number], zoom: 8.8 },
+		{ id: 'england', label: 'England', center: [-1.5, 53.0] as [number, number], zoom: 5.4 }
+	];
+
+	function applyQuickZoom(preset: (typeof QUICK_ZOOMS)[number]) {
+		if (!handle) return;
+		activeCorridorId = null;
+		archiveStore.selectPlace(null);
+		if (preset.center === null) {
+			handle.fitToCorridors(ui.isMobile ? 40 : 120);
+		} else {
+			handle.map.flyTo({ center: preset.center, zoom: preset.zoom, duration: 850, essential: true });
+		}
+	}
 </script>
 
 <div class="atlas view-in">
@@ -798,6 +846,7 @@
 			filters={{
 				yearRange: archiveStore.yearRange,
 				branch: archiveStore.branchFilter,
+				tag: archiveStore.tagFilter,
 				epistemic: archiveStore.epistemicFilter,
 				selectedPersonId: archiveStore.selectedPersonId,
 				selectedPlaceId: archiveStore.selectedPlaceId,
@@ -841,6 +890,13 @@
 
 	<!-- Top-right camera controls -->
 	<div class="controls">
+		<div class="seg quick-zoom" role="group" aria-label="Quick map regions">
+			{#each QUICK_ZOOMS as preset (preset.id)}
+				<button type="button" onclick={() => applyQuickZoom(preset)}>
+					{preset.label}
+				</button>
+			{/each}
+		</div>
 		<button
 			type="button"
 			class={['btn float-btn panel-toggle', panelOpen && 'on']}
@@ -1065,6 +1121,23 @@
 					{/each}
 				</select>
 			</label>
+		{/if}
+		{#if archiveStore.availableTags.length > 0}
+			<div class="branch-field">
+				<p class="panel-label">Cohort &amp; side</p>
+				<div class="chips">
+					{#each archiveStore.availableTags as tag (tag)}
+						<button
+							type="button"
+							class="chip"
+							aria-pressed={archiveStore.tagFilter === tag}
+							onclick={() => archiveStore.setTagFilter(archiveStore.tagFilter === tag ? null : tag)}
+						>
+							{tag}
+						</button>
+					{/each}
+				</div>
+			</div>
 		{/if}
 	</div>
 
@@ -1875,6 +1948,18 @@
 			left: 10px;
 			right: 10px;
 			justify-content: space-between;
+			flex-wrap: wrap;
+		}
+		.quick-zoom {
+			order: 3;
+			width: 100%;
+			overflow-x: auto;
+			scrollbar-width: none;
+		}
+		.quick-zoom > button {
+			flex: 1 0 auto;
+			padding: 0 8px;
+			font-size: 11.5px;
 		}
 		.cam {
 			display: none;
