@@ -367,6 +367,7 @@ export function projectToPublicBundle(
       return [];
     const hasLiving = m.mentions.some((id) => living.has(id));
     if (hasLiving && m.consentedForFamilyView !== true) return [];
+    const transcript = hasLiving ? undefined : reviewed(m.reviewedTranscript);
     return [
       {
         id: m.id,
@@ -374,6 +375,8 @@ export function projectToPublicBundle(
         src: m.src,
         mimeType: m.mimeType,
         caption,
+        transcript,
+        transcriptEpistemic: transcript ? m.transcriptEpistemic : undefined,
         mentions: m.mentions.slice(),
         sha256: m.sha256 && /^[0-9a-f]{64}$/i.test(m.sha256) ? m.sha256.toLowerCase() : undefined,
         sourceId: m.sourceId && sourceIds.has(m.sourceId) ? m.sourceId : undefined,

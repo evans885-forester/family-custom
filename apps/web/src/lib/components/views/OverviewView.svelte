@@ -1,6 +1,7 @@
 <script lang="ts">
 	import Icon from '../Icon.svelte';
 	import ConfidenceMeter from '../ConfidenceMeter.svelte';
+	import KinshipLensBar from '../KinshipLensBar.svelte';
 	import Lifelines from '../Lifelines.svelte';
 	import Portrait from '../Portrait.svelte';
 	import TierMark from '../TierMark.svelte';
@@ -18,6 +19,11 @@
 		shortPlace,
 		type Tier
 	} from '$lib/ui/format';
+	import {
+		computeKinshipBadge,
+		familySideOf,
+		getFeaturedSpotlights
+	} from '$lib/ui/family-context';
 	import { getPrimaryPortrait } from '$lib/ui/portraits.svelte';
 	import type { EpistemicGrade } from '@found/core/schema';
 
@@ -126,6 +132,7 @@
 	const mysteries = $derived(
 		archiveStore.mysteriesView?.highPriority.slice(0, ui.isMobile ? 3 : 4) ?? []
 	);
+	const spotlights = $derived(getFeaturedSpotlights(bundle));
 </script>
 
 <div class="overview scroll-y view-in">
@@ -142,6 +149,12 @@
 					<button type="button" class="btn btn--primary btn--lg" onclick={() => ui.go('tree')}>
 						Explore the tree
 					</button>
+					<button type="button" class="btn btn--lg" onclick={() => ui.go('map')}>
+						Migration journey
+					</button>
+				</div>
+				<div class="lens-wrap stage-in" style:--stage="3">
+					<KinshipLensBar />
 				</div>
 			</div>
 		</section>
@@ -156,6 +169,38 @@
 	</div>
 
 	<div class="bands">
+		{#if spotlights.length > 0}
+			<section class="spotlights" aria-label="Featured family stories">
+				<header class="head">
+					<h2>Featured stories</h2>
+					<button type="button" class="more" onclick={() => ui.go('stories')}>
+						All {fmtInt(bundle.stories.length)} stories <Icon name="arrow-right" size={13} />
+					</button>
+				</header>
+				<div class="spotlight-grid">
+					{#each spotlights as spot (spot.id)}
+						{const kinshipLabel = $derived(computeKinshipBadge(bundle, ui.kinshipAnchorId, spot.person.id))}
+						{const sideLabel = $derived(familySideOf(spot.person))}
+						<button
+							type="button"
+							class="spot-card"
+							onclick={() => ui.openPerson(spot.person.id, { expand: true })}
+						>
+							<span class="kicker spot-kicker">{spot.kicker}</span>
+							<span class="spot-title serif">{spot.title}</span>
+							<span class="num spot-years">
+								{lifespan(spot.person)}{#if sideLabel}&ensp;·&ensp;{sideLabel}{/if}
+							</span>
+							{#if kinshipLabel}
+								<span class="kin-badge">{kinshipLabel}</span>
+							{/if}
+							<span class="spot-blurb">{spot.blurb}</span>
+						</button>
+					{/each}
+				</div>
+			</section>
+		{/if}
+
 		<!-- Band 1: how sure we are, and who matters -->
 		<section class="band">
 			<div class="col">
@@ -436,6 +481,77 @@
 		flex-wrap: wrap;
 		gap: 10px;
 		margin-top: 26px;
+	}
+	.lens-wrap {
+		margin-top: 14px;
+	}
+
+	/* Featured stories strip */
+	.spotlights {
+		padding: 28px 0 34px;
+		border-top: 1px solid var(--ink);
+	}
+	.spotlight-grid {
+		display: grid;
+		grid-template-columns: repeat(5, minmax(0, 1fr));
+		gap: 14px;
+	}
+	.spot-card {
+		display: flex;
+		flex-direction: column;
+		align-items: flex-start;
+		gap: 5px;
+		padding: 14px 15px 15px;
+		border: 1px solid var(--line);
+		border-radius: var(--r-md);
+		background: var(--surface);
+		text-align: left;
+		transition:
+			border-color 150ms ease-out,
+			transform 150ms ease-out;
+	}
+	.spot-card:hover {
+		border-color: var(--ink-2);
+		transform: translateY(-1px);
+	}
+	.spot-kicker {
+		color: var(--accent);
+	}
+	.spot-title {
+		font-size: 19px;
+		line-height: 1.18;
+		letter-spacing: -0.014em;
+		color: var(--ink);
+	}
+	.spot-years {
+		font-size: 11px;
+		color: var(--ink-3);
+	}
+	.spot-blurb {
+		margin-top: 3px;
+		font-size: 12.5px;
+		line-height: 1.45;
+		color: var(--ink-2);
+	}
+	.kin-badge {
+		display: inline-flex;
+		align-items: center;
+		padding: 2px 7px;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-size: 11px;
+		font-weight: 500;
+	}
+	@media (max-width: 1180px) {
+		.spotlight-grid {
+			grid-template-columns: repeat(2, minmax(0, 1fr));
+		}
+	}
+	@media (max-width: 640px) {
+		.spotlight-grid {
+			grid-template-columns: minmax(0, 1fr);
+		}
 	}
 
 	.key {

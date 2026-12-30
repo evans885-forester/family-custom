@@ -206,6 +206,9 @@ export interface PrivateMediaItem {
   mimeType: string;
   privateCaption: string;
   reviewedCaption?: ReviewedText;
+  privateTranscript?: string;
+  reviewedTranscript?: ReviewedText;
+  transcriptEpistemic?: EpistemicGrade;
   /** Mandatory manifest of every person depicted or named in the media */
   mentions: string[];
   consentedForFamilyView?: boolean;
@@ -222,6 +225,8 @@ export interface PublicMediaItem {
   src: string;
   mimeType: string;
   caption: string;
+  transcript?: string;
+  transcriptEpistemic?: EpistemicGrade;
   mentions: string[];
   sha256?: string;
   sourceId?: string;

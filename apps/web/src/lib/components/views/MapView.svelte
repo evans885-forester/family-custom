@@ -16,6 +16,7 @@
 	import { archiveStore } from '$lib/stores/archive.svelte';
 	import { ui } from '$lib/ui/ui.svelte';
 	import {
+		EVENT_LABEL,
 		GRADE_ORDER,
 		GRADE_SHORT,
 		cleanName,
@@ -29,6 +30,7 @@
 		yearOf
 	} from '$lib/ui/format';
 	import { personById } from '$lib/ui/research';
+	import { SIDE_TAGS, milestonesForRange } from '$lib/ui/family-context';
 	import { fadeIn, fadeOut, popIn, popOut, sheetIn, sheetOut } from '$lib/ui/motion';
 
 	const bundle = $derived(archiveStore.bundle!);
@@ -350,6 +352,57 @@
 	onDestroy(stopPlay);
 	const pct = (year: number) =>
 		extent ? ((year - extent[0]) / Math.max(1, extent[1] - extent[0])) * 100 : 0;
+
+	// --- Side filter + synchronized event ticker + historical context ---
+
+	const hasSideTags = $derived(SIDE_TAGS.some((t) => archiveStore.availableTags.includes(t)));
+	const activeSide = $derived(
+		SIDE_TAGS.find((t) => archiveStore.tagFilter === t) ?? null
+	);
+
+	function setSideFilter(side: string | null) {
+		archiveStore.setTagFilter(side);
+	}
+
+	const timelineTicker = $derived.by(() => {
+		const [lo, hi] = range;
+		const sideFilter = archiveStore.tagFilter?.trim().toLowerCase() || null;
+		const branchFilter = archiveStore.branchFilter?.trim().toLowerCase() || null;
+		let best: {
+			year: number;
+			kind: string;
+			personName: string;
+			personId: string;
+			placeName: string;
+		} | null = null;
+		let activeCount = 0;
+
+		for (const ev of bundle.events) {
+			const y = ev.date?.sortYear;
+			if (y === undefined || y < lo || y > hi || !ev.placeId) continue;
+			const placeObj = placesById.get(ev.placeId);
+			if (!placeObj || typeof placeObj.lat !== 'number') continue;
+			const lead = ev.personIds.map((id) => personById(id)).find((p) => p && !p.isRedactedPlaceholder);
+			if (!lead) continue;
+			if (branchFilter && (lead.branch ?? '').toLowerCase() !== branchFilter) continue;
+			if (sideFilter && !(lead.tags ?? []).some((t) => t.toLowerCase() === sideFilter)) continue;
+			activeCount++;
+			if (!best || y >= best.year) {
+				best = {
+					year: y,
+					kind: EVENT_LABEL[ev.kind] ?? ev.kind,
+					personName: shortName(lead.displayName, 24),
+					personId: lead.id,
+					placeName: shortPlace(placeObj.canonicalName, 2)
+				};
+			}
+		}
+		return { count: activeCount, latest: best };
+	});
+
+	const activeMilestones = $derived(
+		filtered || playing ? milestonesForRange(range[0], range[1]).slice(-2) : []
+	);
 
 	// --- Notable-place markers (the significance hierarchy, on the map) ---
 
@@ -1047,16 +1100,62 @@
 			</button>
 			<div class="scrub-main">
 				<div class="scrub-head">
-					<span class="kicker">Years</span>
+					<span class="kicker">Journey</span>
 					<span class="num scrub-range">{range[0]}<span class="dash">—</span>{range[1]}</span>
-					{#if filtered}
+					{#if hasSideTags}
+						<div class="seg scrub-side" role="group" aria-label="Filter journey by family side">
+							<button type="button" aria-pressed={activeSide === null} onclick={() => setSideFilter(null)}>All</button>
+							<button
+								type="button"
+								aria-pressed={activeSide === 'Evans–Matney Side'}
+								onclick={() => setSideFilter('Evans–Matney Side')}
+							>
+								Evans–Matney
+							</button>
+							<button
+								type="button"
+								aria-pressed={activeSide === 'Lomax–Grubbs Side'}
+								onclick={() => setSideFilter('Lomax–Grubbs Side')}
+							>
+								Lomax–Grubbs
+							</button>
+						</div>
+					{/if}
+					{#if filtered || playing}
 						<button type="button" class="btn btn--sm btn--ghost scrub-reset" onclick={resetYears}>
-							All years
+							Reset
 						</button>
 					{:else}
-						<span class="scrub-note">{fmtInt(bundle.stats.eventCount)} events · drag to filter, or play</span>
+						<span class="scrub-note">{fmtInt(timelineTicker.count)} mapped events · play or drag</span>
 					{/if}
 				</div>
+				{#if timelineTicker.latest || activeMilestones.length > 0}
+					<div class="scrub-ticker" aria-live="polite">
+						{#if timelineTicker.latest}
+							<button
+								type="button"
+								class="ticker-event truncate"
+								onclick={() => timelineTicker.latest && ui.openPerson(timelineTicker.latest.personId)}
+							>
+								<span class="num ticker-yr">{timelineTicker.latest.year}</span>
+								<span class="ticker-kind">{timelineTicker.latest.kind}</span>
+								<span class="ticker-who">{timelineTicker.latest.personName}</span>
+								<span class="ticker-sep">·</span>
+								<span class="ticker-where truncate">{timelineTicker.latest.placeName}</span>
+							</button>
+						{/if}
+						{#if activeMilestones.length > 0}
+							<div class="ticker-ctx" aria-label="Historical context">
+								{#each activeMilestones as ms (ms.id)}
+									<span class="ctx-pill" title="Historical Context: {ms.note}">
+										<span class="ctx-tag">Historical Context</span>
+										<span>{ms.label} ({ms.years})</span>
+									</span>
+								{/each}
+							</div>
+						{/if}
+					</div>
+				{/if}
 				<div class="scrub-body">
 					<div class="scrub-bars" aria-hidden="true">
 						{#each decadeBars as bar (bar.decade)}
@@ -1638,9 +1737,81 @@
 	}
 	.scrub-head {
 		display: flex;
+		flex-wrap: wrap;
 		align-items: center;
-		gap: 12px;
+		gap: 6px 10px;
 		min-height: 28px;
+	}
+	.scrub-side {
+		height: 26px;
+	}
+	.scrub-side button {
+		padding: 0 8px;
+		font-size: 11px;
+	}
+	.scrub-ticker {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		justify-content: space-between;
+		gap: 4px 10px;
+		margin: 4px 8px 2px;
+		font-size: 11.5px;
+		color: var(--ink-2);
+	}
+	.ticker-event {
+		display: inline-flex;
+		align-items: center;
+		gap: 6px;
+		min-width: 0;
+		max-width: 100%;
+		text-align: left;
+		color: var(--ink);
+	}
+	.ticker-event:hover .ticker-who {
+		color: var(--accent);
+	}
+	.ticker-yr {
+		font-weight: 600;
+		color: var(--accent);
+	}
+	.ticker-kind {
+		font-size: 10px;
+		letter-spacing: 0.04em;
+		text-transform: uppercase;
+		color: var(--ink-3);
+	}
+	.ticker-who {
+		font-weight: 500;
+		white-space: nowrap;
+	}
+	.ticker-sep,
+	.ticker-where {
+		color: var(--ink-3);
+	}
+	.ticker-ctx {
+		display: inline-flex;
+		flex-wrap: wrap;
+		gap: 5px;
+	}
+	.ctx-pill {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 2px 7px;
+		border: 1px dashed var(--line-strong);
+		border-radius: 999px;
+		background: var(--sunken);
+		font-size: 10.5px;
+		color: var(--ink-2);
+		white-space: nowrap;
+	}
+	.ctx-tag {
+		font-size: 9px;
+		font-weight: 600;
+		letter-spacing: 0.06em;
+		text-transform: uppercase;
+		color: var(--ink-3);
 	}
 	.scrub-range {
 		font-size: 15px;

@@ -2,13 +2,29 @@
 	import Icon from './Icon.svelte';
 	import { archiveStore } from '$lib/stores/archive.svelte';
 	import { ui } from '$lib/ui/ui.svelte';
-	import { MEDIA_LABEL, cleanName, isPdf, prettyCaption, sourceHeading } from '$lib/ui/format';
+	import { GRADE_LABEL, MEDIA_LABEL, cleanName, isPdf, prettyCaption, sourceHeading } from '$lib/ui/format';
 	import { personById } from '$lib/ui/research';
 	import { fadeIn, fadeOut } from '$lib/ui/motion';
 
 	const box = $derived(ui.lightbox!);
 	const item = $derived(box.items[box.index]!);
 	const pdf = $derived(isPdf(item));
+	const hasTranscript = $derived(Boolean(item.transcript?.trim()));
+	const transcriptBlocks = $derived.by(() => {
+		if (!item.transcript?.trim()) return [];
+		return item.transcript
+			.split(/\n{2,}/)
+			.map((block) => block.trim())
+			.filter(Boolean)
+			.map((block) => ({
+				isHeading: /^[A-Z0-9 &/–—-]{4,}$/.test(block),
+				lines: block.split('\n').map((l) => l.trim()).filter(Boolean)
+			}));
+	});
+	const transcriptGrade = $derived(item.transcriptEpistemic ?? 'verified');
+	let mobileTab = $state<'scan' | 'transcript'>('scan');
+	let transcriptCopied = $state(false);
+	let transcriptCopyTimer: ReturnType<typeof setTimeout> | undefined;
 	const source = $derived(
 		item.sourceId ? archiveStore.bundle?.sources.find((s) => s.id === item.sourceId) : undefined
 	);
@@ -56,10 +72,24 @@
 		}
 	}
 
+	async function copyTranscript() {
+		if (!item.transcript) return;
+		try {
+			await navigator.clipboard.writeText(item.transcript);
+			transcriptCopied = true;
+			clearTimeout(transcriptCopyTimer);
+			transcriptCopyTimer = setTimeout(() => (transcriptCopied = false), 1800);
+		} catch {
+			// Ignore clipboard permission errors in headless/insecure contexts
+		}
+	}
+
 	$effect(() => {
 		void box.index;
 		reset();
 		hashCopied = false;
+		transcriptCopied = false;
+		mobileTab = 'scan';
 		loaded = false;
 		failed = false;
 	});
@@ -197,6 +227,28 @@
 			{#if item.date?.raw}<span>·</span><span>{item.date.raw}</span>{/if}
 		</p>
 		<div class="bar-tools">
+			{#if hasTranscript}
+				<div class="mobile-pane-tabs" role="tablist" aria-label="Evidence view">
+					<button
+						type="button"
+						role="tab"
+						class={['tool-chip', mobileTab === 'scan' && 'on']}
+						aria-selected={mobileTab === 'scan'}
+						onclick={() => (mobileTab = 'scan')}
+					>
+						Scan
+					</button>
+					<button
+						type="button"
+						role="tab"
+						class={['tool-chip', mobileTab === 'transcript' && 'on']}
+						aria-selected={mobileTab === 'transcript'}
+						onclick={() => (mobileTab = 'transcript')}
+					>
+						Transcript
+					</button>
+				</div>
+			{/if}
 			{#if !pdf && !failed}
 				<button type="button" class="icon-btn" aria-label="Rotate 90 degrees" title="Rotate 90° (R)" onclick={rotate90}>
 					<Icon name="rotate" size={16} />
@@ -228,65 +280,103 @@
 		</div>
 	</header>
 
-	<!-- svelte-ignore a11y_no_static_element_interactions -->
-	<div
-		class={['stage', zoomed && 'zoomed', dragging && 'dragging', (pdf || failed) && 'still']}
-		bind:this={stageEl}
-		onpointerdown={onPointerDown}
-		onpointermove={onPointerMove}
-		onpointerup={onPointerUp}
-		onpointercancel={() => {
-			start = null;
-			dragging = false;
-		}}
-	>
-		{#if pdf}
-			<div class="pdf-card">
-				<Icon name="file" size={34} />
-				<p class="pdf-title serif">{prettyCaption(item.caption)}</p>
-				<p class="pdf-note">This record is a PDF document.</p>
-				<a class="btn btn--lg pdf-open" href={item.src} target="_blank" rel="noopener noreferrer">
-					Open the PDF <Icon name="external" size={14} />
-				</a>
-			</div>
-		{:else if failed}
-			<div class="pdf-card" role="alert">
-				<Icon name="image" size={30} />
-				<p class="pdf-title serif">This image could not be shown</p>
-				<p class="pdf-note">The file is missing, or it is in a format this browser cannot display.</p>
-				{#if box.items.length > 1}
-					<button type="button" class="btn pdf-open" onclick={() => step(1)}>
-						Next item <Icon name="arrow-right" size={14} />
+	<div class={['workspace', hasTranscript && 'split']}>
+		<!-- svelte-ignore a11y_no_static_element_interactions -->
+		<div
+			class={[
+				'stage',
+				zoomed && 'zoomed',
+				dragging && 'dragging',
+				(pdf || failed) && 'still',
+				hasTranscript && mobileTab === 'transcript' && 'mobile-hidden'
+			]}
+			bind:this={stageEl}
+			onpointerdown={onPointerDown}
+			onpointermove={onPointerMove}
+			onpointerup={onPointerUp}
+			onpointercancel={() => {
+				start = null;
+				dragging = false;
+			}}
+		>
+			{#if pdf}
+				<div class="pdf-card">
+					<Icon name="file" size={34} />
+					<p class="pdf-title serif">{prettyCaption(item.caption)}</p>
+					<p class="pdf-note">This record is a PDF document.</p>
+					<a class="btn btn--lg pdf-open" href={item.src} target="_blank" rel="noopener noreferrer">
+						Open the PDF <Icon name="external" size={14} />
+					</a>
+				</div>
+			{:else if failed}
+				<div class="pdf-card" role="alert">
+					<Icon name="image" size={30} />
+					<p class="pdf-title serif">This image could not be shown</p>
+					<p class="pdf-note">The file is missing, or it is in a format this browser cannot display.</p>
+					{#if box.items.length > 1}
+						<button type="button" class="btn pdf-open" onclick={() => step(1)}>
+							Next item <Icon name="arrow-right" size={14} />
+						</button>
+					{/if}
+				</div>
+			{:else}
+				{#key item.id}
+					<img
+						class={['image', loaded && 'loaded', enhanced && 'enhanced']}
+						src={item.src}
+						alt={prettyCaption(item.caption)}
+						draggable="false"
+						onload={() => (loaded = true)}
+						onerror={() => {
+							failed = true;
+							reset();
+						}}
+						style:transform="translate({tx}px, {ty}px) scale({scale}) rotate({rotation}deg)"
+					/>
+				{/key}
+				{#if !loaded}<span class="loading"><Icon name="spinner" size={20} spin /></span>{/if}
+			{/if}
+
+			{#if box.items.length > 1}
+				<button type="button" class="nav nav--prev" aria-label="Previous item" onclick={(e) => { e.stopPropagation(); step(-1); }}>
+					<Icon name="chevron-left" size={22} />
+				</button>
+				<button type="button" class="nav nav--next" aria-label="Next item" onclick={(e) => { e.stopPropagation(); step(1); }}>
+					<Icon name="chevron-right" size={22} />
+				</button>
+			{/if}
+		</div>
+
+		{#if hasTranscript}
+			<aside
+				class={['transcript-pane scroll-y', mobileTab === 'scan' && 'mobile-hidden']}
+				aria-label="Readable primary transcript"
+			>
+				<div class="tr-head">
+					<div class="tr-head-left">
+						<span class="kicker tr-kicker">Readable Transcript</span>
+						<span class="tr-badge" data-grade={transcriptGrade}>{GRADE_LABEL[transcriptGrade]}</span>
+					</div>
+					<button type="button" class="tool-chip" onclick={copyTranscript}>
+						{transcriptCopied ? 'Copied' : 'Copy text'}
 					</button>
-				{/if}
-			</div>
-		{:else}
-			{#key item.id}
-				<img
-					class={['image', loaded && 'loaded', enhanced && 'enhanced']}
-					src={item.src}
-					alt={prettyCaption(item.caption)}
-					draggable="false"
-					onload={() => (loaded = true)}
-					onerror={() => {
-						failed = true;
-						reset();
-					}}
-					style:transform="translate({tx}px, {ty}px) scale({scale}) rotate({rotation}deg)"
-				/>
-			{/key}
-			{#if !loaded}<span class="loading"><Icon name="spinner" size={20} spin /></span>{/if}
+				</div>
+				<div class="tr-body">
+					{#each transcriptBlocks as block, bi (bi)}
+						{#if block.isHeading}
+							<h3 class="tr-heading">{block.lines.join(' ')}</h3>
+						{:else}
+							<p class="tr-para">
+								{#each block.lines as line, li (li)}
+									{#if li > 0}<br />{/if}{line}
+								{/each}
+							</p>
+						{/if}
+					{/each}
+				</div>
+			</aside>
 		{/if}
 	</div>
-
-	{#if box.items.length > 1}
-		<button type="button" class="nav nav--prev" aria-label="Previous item" onclick={() => step(-1)}>
-			<Icon name="chevron-left" size={22} />
-		</button>
-		<button type="button" class="nav nav--next" aria-label="Next item" onclick={() => step(1)}>
-			<Icon name="chevron-right" size={22} />
-		</button>
-	{/if}
 
 	<footer class="caption">
 		<p class="cap-title serif">{prettyCaption(item.caption)}</p>
@@ -409,6 +499,77 @@
 	.sha-badge:hover {
 		color: var(--lb-ink);
 		border-color: var(--lb-ink);
+	}
+
+	.workspace {
+		position: relative;
+		display: grid;
+		grid-template-columns: minmax(0, 1fr);
+		min-height: 0;
+		overflow: hidden;
+	}
+	.workspace.split {
+		grid-template-columns: minmax(0, 1.15fr) minmax(340px, 0.85fr);
+	}
+	.mobile-pane-tabs {
+		display: none;
+	}
+	.transcript-pane {
+		display: flex;
+		flex-direction: column;
+		min-height: 0;
+		border-left: 1px solid var(--lb-line);
+		background: oklch(0.14 0.005 260 / 0.96);
+		padding: 16px 22px 24px;
+	}
+	.tr-head {
+		display: flex;
+		align-items: center;
+		justify-content: space-between;
+		gap: 10px;
+		padding-bottom: 12px;
+		border-bottom: 1px solid var(--lb-line);
+	}
+	.tr-head-left {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px;
+	}
+	.tr-kicker {
+		color: var(--lb-dim);
+	}
+	.tr-badge {
+		display: inline-flex;
+		align-items: center;
+		padding: 2px 8px;
+		border: 1px solid oklch(0.75 0.12 155 / 0.45);
+		border-radius: 999px;
+		background: oklch(0.75 0.12 155 / 0.14);
+		color: oklch(0.88 0.1 155);
+		font-size: 10.5px;
+		font-weight: 500;
+	}
+	.tr-body {
+		margin-top: 14px;
+		display: flex;
+		flex-direction: column;
+		gap: 12px;
+	}
+	.tr-heading {
+		margin-top: 8px;
+		font-size: 10.5px;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--lb-dim);
+	}
+	.tr-para {
+		font-family: var(--font-serif);
+		font-size: 15.5px;
+		line-height: 1.62;
+		color: var(--lb-ink);
+		overflow-wrap: anywhere;
 	}
 
 	.stage {
@@ -569,6 +730,23 @@
 	}
 
 	@media (max-width: 899px) {
+		.workspace.split {
+			grid-template-columns: minmax(0, 1fr);
+		}
+		.mobile-hidden {
+			display: none !important;
+		}
+		.mobile-pane-tabs {
+			display: inline-flex;
+			align-items: center;
+			gap: 2px;
+			grid-column: 1 / -2;
+			grid-row: 2;
+		}
+		.transcript-pane {
+			border-left: 0;
+			padding: 14px 16px 20px;
+		}
 		.bar {
 			display: grid;
 			grid-template-columns: minmax(0, 1fr) auto auto auto auto auto 44px;

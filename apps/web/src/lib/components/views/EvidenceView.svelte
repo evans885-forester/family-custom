@@ -27,6 +27,7 @@
 		(archiveStore.bundle?.media.length ?? 0) > 0 ? 'gallery' : 'sources'
 	);
 	let category = $state<MediaCategory | 'all'>('all');
+	let onlyTranscribed = $state(false);
 	let sourceTier = $state<SourceTier | 'all'>('all');
 	let mediaLimit = $state(MEDIA_PAGE);
 	let sourceLimit = $state(SOURCE_PAGE);
@@ -48,6 +49,10 @@
 
 	const categories = $derived(
 		MEDIA_ORDER.map((id) => ({ id, count: totals.mediaCountsByCategory[id] ?? 0 })).filter((c) => c.count > 0)
+	);
+	const transcribedCount = $derived(totals.media.filter((m) => Boolean(m.transcript?.trim())).length);
+	const visibleMedia = $derived(
+		onlyTranscribed ? view.media.filter((m) => Boolean(m.transcript?.trim())) : view.media
 	);
 	const tiers = $derived(
 		TIERS.map((id) => ({ id, count: totals.sourceCountsByTier[id] ?? 0 })).filter((t) => t.count > 0)
@@ -108,6 +113,16 @@
 						{MEDIA_LABEL[c.id]} <span class="num">{fmtInt(c.count)}</span>
 					</button>
 				{/each}
+				{#if transcribedCount > 0}
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={onlyTranscribed}
+						onclick={() => (onlyTranscribed = !onlyTranscribed)}
+					>
+						With transcript <span class="num">{fmtInt(transcribedCount)}</span>
+					</button>
+				{/if}
 			{:else}
 				<button type="button" class="chip" aria-pressed={sourceTier === 'all'} onclick={() => (sourceTier = 'all')}>
 					All tiers <span class="num">{fmtInt(totals.sources.length)}</span>
@@ -132,9 +147,9 @@
 
 		{#if tab === 'gallery'}
 			<ul class="gallery">
-				{#each view.media.slice(0, mediaLimit) as item, i (item.id)}
+				{#each visibleMedia.slice(0, mediaLimit) as item, i (item.id)}
 					<li>
-						<button type="button" class="tile" onclick={() => ui.openLightbox(view.media, i)}>
+						<button type="button" class="tile" onclick={() => ui.openLightbox(visibleMedia, i)}>
 							<span class="frame">
 								{#if isPdf(item)}
 									<span class="pdf">
@@ -143,6 +158,9 @@
 									</span>
 								{:else}
 									<img class="media-outline" src={item.src} alt="" loading="lazy" decoding="async" />
+								{/if}
+								{#if item.transcript}
+									<span class="tr-flag">Transcript</span>
 								{/if}
 								<span class="zoom-hint" aria-hidden="true"><Icon name="zoom" size={15} /></span>
 							</span>
@@ -163,9 +181,9 @@
 					</li>
 				{/each}
 			</ul>
-			{#if view.media.length > mediaLimit}
+			{#if visibleMedia.length > mediaLimit}
 				<button type="button" class="btn more" onclick={() => (mediaLimit += MEDIA_PAGE)}>
-					Show more · {fmtInt(view.media.length - mediaLimit)} remaining
+					Show more · {fmtInt(visibleMedia.length - mediaLimit)} remaining
 				</button>
 			{/if}
 		{:else}
@@ -305,6 +323,18 @@
 		box-shadow: var(--shadow-float);
 		opacity: 0;
 		transition: opacity 150ms ease-out;
+	}
+	.tr-flag {
+		position: absolute;
+		left: 8px;
+		top: 8px;
+		padding: 2px 7px;
+		border-radius: 999px;
+		background: oklch(0.14 0.006 260 / 0.84);
+		color: oklch(0.96 0.004 85);
+		font-size: 10px;
+		font-weight: 500;
+		letter-spacing: 0.03em;
 	}
 	.tile-cap {
 		font-size: 13px;

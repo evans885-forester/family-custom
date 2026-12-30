@@ -25,6 +25,7 @@
 		sourceHeading
 	} from '$lib/ui/format';
 	import { confFor, sigFor } from '$lib/ui/research';
+	import { computeKinshipBadge, familySideOf } from '$lib/ui/family-context';
 	import { getPrimaryPortrait } from '$lib/ui/portraits.svelte';
 	import { fadeIn, fadeOut, panelIn, panelOut } from '$lib/ui/motion';
 	import { easeStandard, prefersReducedMotion } from '$lib/ui/format';
@@ -45,6 +46,8 @@
 		archiveStore.bundle?.people.find((p) => p.id === archiveStore.perspectiveRootId)
 	);
 	const kinship = $derived(archiveStore.relationshipPath);
+	const lensBadge = $derived(computeKinshipBadge(archiveStore.bundle, ui.kinshipAnchorId, person.id));
+	const sideLabel = $derived(familySideOf(person));
 	const portrait = $derived(getPrimaryPortrait(person.id, archiveStore.bundle));
 
 	/** Opens the portrait among this person's other evidence, so the lightbox can page on. */
@@ -202,6 +205,16 @@
 							<span title="Ahnentafel number">№ {person.ahnentafel}</span>
 						{/if}
 					</p>
+					{#if lensBadge || sideLabel}
+						<div class="lens-pills">
+							{#if lensBadge}
+								<span class="lens-pill">{lensBadge}</span>
+							{/if}
+							{#if sideLabel}
+								<span class="side-pill">{sideLabel}</span>
+							{/if}
+						</div>
+					{/if}
 				</div>
 			</div>
 			<p class="kin">
@@ -941,6 +954,32 @@
 		color: var(--ink-3);
 		font-size: 9.5px;
 		letter-spacing: 0.08em;
+	}
+	.lens-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+		margin-top: 6px;
+	}
+	.lens-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 2px 8px;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-size: 11px;
+		font-weight: 500;
+	}
+	.side-pill {
+		display: inline-flex;
+		align-items: center;
+		padding: 2px 8px;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: var(--sunken);
+		color: var(--ink-2);
+		font-size: 10.5px;
 	}
 
 	.mystery + .mystery,

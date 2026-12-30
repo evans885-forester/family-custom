@@ -40,6 +40,31 @@ class UiState {
 	ledgerTier = $state<Tier | null>(null);
 	evidencePersonId = $state<string | null>(null);
 	storiesTab = $state<'stories' | 'figures' | 'audit' | 'namesakes'>('stories');
+	/** Client-side "Start from someone you know" deceased anchor ID (persisted in localStorage). */
+	kinshipAnchorId = $state<string | null>(
+		typeof window !== 'undefined'
+			? (() => {
+					try {
+						return window.localStorage.getItem('found:kinship-anchor') || null;
+					} catch {
+						return null;
+					}
+				})()
+			: null
+	);
+
+	setKinshipAnchor(personId: string | null): void {
+		const next = personId?.trim() || null;
+		this.kinshipAnchorId = next;
+		if (typeof window !== 'undefined') {
+			try {
+				if (next) window.localStorage.setItem('found:kinship-anchor', next);
+				else window.localStorage.removeItem('found:kinship-anchor');
+			} catch {
+				// Ignore storage errors in private/restricted browsing modes
+			}
+		}
+	}
 
 	toasts = $state<Toast[]>([]);
 	private toastSeq = 0;

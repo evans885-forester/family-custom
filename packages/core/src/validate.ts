@@ -190,6 +190,8 @@ const fields: Record<string, Rule> = {
         sourceId: id,
         date,
         placeId: id,
+        transcript: string,
+        transcriptEpistemic: epistemic,
       },
     ),
   ),

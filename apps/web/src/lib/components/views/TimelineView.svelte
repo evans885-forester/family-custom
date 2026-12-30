@@ -16,6 +16,7 @@
 		shortPlace
 	} from '$lib/ui/format';
 	import { confFor, personById, tierFor } from '$lib/ui/research';
+	import { HISTORICAL_MILESTONES, milestonesForDecade } from '$lib/ui/family-context';
 
 	const PAGE = 140;
 
@@ -57,18 +58,35 @@
 
 	const decadeGroups = $derived.by(() => {
 		if (active === 'undated') {
-			return [{ label: 'No reliable date', items: data.undated.slice(0, limit), total: data.undated.length }];
+			return [
+				{
+					label: 'No reliable date',
+					decade: null as number | null,
+					items: data.undated.slice(0, limit),
+					total: data.undated.length
+				}
+			];
 		}
-		const groups: Array<{ label: string; items: TimelineItem[]; total: number }> = [];
+		const groups: Array<{ label: string; decade: number | null; items: TimelineItem[]; total: number }> = [];
 		let budget = limit;
 		for (const decade of century?.decades ?? []) {
 			if (budget <= 0) break;
-			groups.push({ label: decade.label, items: decade.items.slice(0, budget), total: decade.items.length });
+			groups.push({
+				label: decade.label,
+				decade: decade.decade,
+				items: decade.items.slice(0, budget),
+				total: decade.items.length
+			});
 			budget -= decade.items.length;
 		}
 		return groups;
 	});
 	const activeTotal = $derived(active === 'undated' ? data.undated.length : (century?.count ?? 0));
+	const activeCenturyMilestones = $derived(
+		typeof active === 'number'
+			? HISTORICAL_MILESTONES.filter((m) => Math.floor(m.startYear / 100) + 1 === active)
+			: []
+	);
 
 	// Whole-span density strip, one bar per decade.
 	const strip = $derived.by(() => {
@@ -184,15 +202,40 @@
 			</nav>
 
 			<div class="events">
+				{#if activeCenturyMilestones.length > 0}
+					<div class="context-bar" role="note" aria-label="Historical context for this century">
+						<span class="context-kicker">Historical Context</span>
+						<div class="context-chips">
+							{#each activeCenturyMilestones as ms (ms.id)}
+								<span class="context-chip" title={ms.note}>
+									<span class="num">{ms.years}</span> {ms.label}
+								</span>
+							{/each}
+						</div>
+					</div>
+				{/if}
 				{#if activeTotal === 0}
 					<p class="empty serif">No events match these filters.</p>
 				{/if}
 				{#each decadeGroups as group (group.label)}
+					{const decadeMilestones = $derived(group.decade !== null ? milestonesForDecade(group.decade) : [])}
 					<section class="decade">
 						<h2 class="decade-head">
 							<span class="num">{group.label}</span>
 							<span class="num decade-count">{group.total}</span>
 						</h2>
+						{#if decadeMilestones.length > 0}
+							<div class="decade-context" role="note">
+								{#each decadeMilestones as ms (ms.id)}
+									<div class="context-band">
+										<span class="context-kicker">Historical Context</span>
+										<span class="num context-yr">{ms.years}</span>
+										<strong class="context-label">{ms.label}</strong>
+										<span class="context-note">{ms.note}</span>
+									</div>
+								{/each}
+							</div>
+						{/if}
 						<ul>
 							{#each group.items as item (item.id)}
 								{const lead = $derived(personById(item.people[0]?.id))}
@@ -247,6 +290,69 @@
 	.head h1 {
 		margin-top: 10px;
 		font-size: 52px;
+	}
+	.context-bar {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 8px 12px;
+		margin-bottom: 18px;
+		padding: 9px 12px;
+		border: 1px dashed var(--line-strong);
+		border-radius: var(--r-sm);
+		background: var(--sunken);
+	}
+	.context-kicker {
+		font-size: 9.5px;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--ink-3);
+		white-space: nowrap;
+	}
+	.context-chips {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 6px;
+	}
+	.context-chip {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		padding: 2px 8px;
+		border: 1px solid var(--line);
+		border-radius: 999px;
+		background: var(--surface);
+		font-size: 11.5px;
+		color: var(--ink-2);
+	}
+	.decade-context {
+		display: flex;
+		flex-direction: column;
+		gap: 6px;
+		margin: 8px 0 10px;
+	}
+	.context-band {
+		display: flex;
+		flex-wrap: wrap;
+		align-items: baseline;
+		gap: 4px 10px;
+		padding: 7px 10px;
+		border-left: 2px dashed var(--ink-3);
+		background: var(--sunken);
+		font-size: 12px;
+		color: var(--ink-2);
+	}
+	.context-yr {
+		font-size: 11px;
+		color: var(--ink-3);
+	}
+	.context-label {
+		font-weight: 500;
+		color: var(--ink);
+	}
+	.context-note {
+		color: var(--ink-3);
 	}
 	.head-note {
 		max-width: 30em;

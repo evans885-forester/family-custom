@@ -4,6 +4,8 @@
 	import TierMark from './TierMark.svelte';
 	import { genLabel, lifespan, personDisplayName } from '$lib/ui/format';
 	import { confFor, tierFor } from '$lib/ui/research';
+	import { archiveStore } from '$lib/stores/archive.svelte';
+	import { computeKinshipBadge } from '$lib/ui/family-context';
 	import { ui } from '$lib/ui/ui.svelte';
 
 	interface Props {
@@ -19,6 +21,7 @@
 
 	const tier = $derived(tierFor(person.id));
 	const conf = $derived(confFor(person));
+	const lensBadge = $derived(computeKinshipBadge(archiveStore.bundle, ui.kinshipAnchorId, person.id));
 </script>
 
 <button
@@ -34,6 +37,9 @@
 		<span class="sub num truncate">
 			{genLabel(person.generation)} · {lifespan(person)}{#if note}&nbsp;· {note}{/if}
 		</span>
+		{#if lensBadge}
+			<span class="kin-line truncate">{lensBadge}</span>
+		{/if}
 	</span>
 	{#if !person.isRedactedPlaceholder}
 		<ConfidenceMeter {conf} variant={showGrade ? 'label' : 'bars'} size="sm" />
@@ -79,6 +85,12 @@
 	.sub {
 		font-size: 10.5px;
 		color: var(--ink-3);
+		line-height: 1.3;
+	}
+	.kin-line {
+		font-size: 10.5px;
+		font-weight: 500;
+		color: var(--accent);
 		line-height: 1.3;
 	}
 	.active {

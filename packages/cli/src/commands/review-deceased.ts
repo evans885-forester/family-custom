@@ -86,6 +86,7 @@ export function runReviewDeceased(argv: string[]): number {
   let stampedWarm = 0;
   let stampedEvents = 0;
   let stampedMedia = 0;
+  let stampedTranscripts = 0;
   let stampedStories = 0;
   let stampedPrompts = 0;
 
@@ -151,6 +152,13 @@ export function runReviewDeceased(argv: string[]): number {
         stampedMedia++;
       }
     }
+    if (!m.reviewedTranscript && m.privateTranscript) {
+      const rt = cleanStamp(m.privateTranscript);
+      if (rt) {
+        m.reviewedTranscript = rt;
+        stampedTranscripts++;
+      }
+    }
   }
 
   for (const s of archive.stories) {
@@ -180,7 +188,7 @@ export function runReviewDeceased(argv: string[]): number {
 
   writeJsonAtomic(flags.out, archive);
   console.log(
-    `Stamped reviewed deceased records (${reviewer}): summaries=${stampedPeople}, mysteries=${stampedWarm}, prompts=${stampedPrompts}, events=${stampedEvents}, media=${stampedMedia}, stories=${stampedStories} -> ${flags.out}`,
+    `Stamped reviewed deceased records (${reviewer}): summaries=${stampedPeople}, mysteries=${stampedWarm}, prompts=${stampedPrompts}, events=${stampedEvents}, media=${stampedMedia}, transcripts=${stampedTranscripts}, stories=${stampedStories} -> ${flags.out}`,
   );
   return 0;
 }

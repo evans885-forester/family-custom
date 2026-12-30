@@ -2,10 +2,12 @@
 	import type { EpistemicGrade, ResearchStatus } from '@found/core/schema';
 	import Icon from '../Icon.svelte';
 	import ConfidenceMeter from '../ConfidenceMeter.svelte';
+	import KinshipLensBar from '../KinshipLensBar.svelte';
 	import TierMark from '../TierMark.svelte';
 	import type { LedgerSortField } from '$lib/engine';
 	import { archiveStore } from '$lib/stores/archive.svelte';
 	import { ui } from '$lib/ui/ui.svelte';
+	import { computeKinshipBadge, familySideOf } from '$lib/ui/family-context';
 	import {
 		GRADE_LABEL,
 		GRADE_ORDER,
@@ -173,6 +175,9 @@
 				{/each}
 			</div>
 		{/if}
+		<div class="lens-row">
+			<KinshipLensBar compact />
+		</div>
 	</div>
 
 	<div class="table-wrap scroll-y">
@@ -195,6 +200,8 @@
 				{#each rows as row (row.id)}
 					{const person = $derived(personById(row.id))}
 					{const tier = $derived(tierFor(row.id))}
+					{const lensBadge = $derived(computeKinshipBadge(archiveStore.bundle, ui.kinshipAnchorId, row.id))}
+					{const sideLabel = $derived(familySideOf(person))}
 					<tr
 						class={[archiveStore.selectedPersonId === row.id && 'selected', (tier === 1 || tier === 2) && 'notable']}
 						onclick={() => ui.openPerson(row.id, { expand: true })}
@@ -204,6 +211,12 @@
 								<span class="mark">{#if tier}<TierMark {tier} size={10} />{/if}</span>
 								<span class="name-body">
 									<span class={['name truncate', tier === 1 && 'serif']} title={personDisplayName(row)}>{personDisplayName(row)}</span>
+									{#if lensBadge}
+										<span class="ledger-kin">
+											<span class="ledger-kin-badge">{lensBadge}</span>
+											{#if sideLabel}<span class="ledger-side">{sideLabel}</span>{/if}
+										</span>
+									{/if}
 									<span class="sub truncate">
 										<span class="num sub-mobile">G{row.generation ?? '–'} · {row.isRedactedPlaceholder ? 'Protected' : row.isLiving ? 'Living' : `${row.birthYear ?? '?'}–${row.deathYear ?? '?'}`}</span>
 										<span class="sub-desktop">{row.occupation ?? ''}</span>
@@ -328,6 +341,30 @@
 		margin-left: 6px;
 		padding-left: 12px;
 		border-left: 1px solid var(--line);
+	}
+	.lens-row {
+		margin-top: 10px;
+	}
+	.ledger-kin {
+		display: inline-flex;
+		flex-wrap: wrap;
+		align-items: center;
+		gap: 5px;
+		margin-top: 2px;
+	}
+	.ledger-kin-badge {
+		display: inline-flex;
+		align-items: center;
+		padding: 1px 6px;
+		border-radius: 999px;
+		background: var(--accent-soft);
+		color: var(--accent);
+		font-size: 10.5px;
+		font-weight: 500;
+	}
+	.ledger-side {
+		font-size: 10.5px;
+		color: var(--ink-3);
 	}
 	.clear {
 		margin-left: auto;
