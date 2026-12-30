@@ -155,6 +155,17 @@ const fields: Record<string, Rule> = {
         region: string,
         lat: number,
         lng: number,
+        jurisdiction: shape(
+          {
+            county: string,
+            stateOrRegion: string,
+            note: string,
+          },
+          {
+            formedYear: number,
+            parentCounties: strings,
+          },
+        ),
       },
     ),
   ),

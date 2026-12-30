@@ -99,6 +99,14 @@ export interface PrivateIdentifier {
   sourceNote?: string;
 }
 
+export interface PlaceJurisdiction {
+  county: string;
+  stateOrRegion: string;
+  formedYear?: number;
+  parentCounties?: string[];
+  note: string;
+}
+
 export interface Place {
   id: string;
   canonicalName: string;
@@ -112,6 +120,8 @@ export interface Place {
   precision: PlacePrecision;
   /** Calibrated uncertainty halo radius in km derived from precision tier */
   uncertaintyRadiusKm: number;
+  /** Optional sanitized historical county/jurisdiction context */
+  jurisdiction?: PlaceJurisdiction;
 }
 
 export type EventKind =

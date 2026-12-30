@@ -670,9 +670,9 @@ test("fictional demo is connected, reviewed, reproducible and matches the public
   const a = createDemoArchive();
   expect(auditArchive(a).ok).toBeTrue();
   const b = createDemoBundle();
-  const disk = await Bun.file(
-    new URL("../../../data/demo/published-bundle.json", import.meta.url),
-  ).text();
+  const disk = (
+    await Bun.file(new URL("../../../data/demo/published-bundle.json", import.meta.url)).text()
+  ).replace(/\r\n/g, "\n");
   expect(disk === JSON.stringify(b, null, 2) + "\n").toBeTrue();
   expect(validatePublishedBundle(JSON.parse(disk)).stats).toEqual(b.stats);
   expect(b.stats).toMatchObject({ maxGeneration: 16, earliestYear: 1568, livingRedactedCount: 4 });
@@ -913,4 +913,59 @@ test("conflicting open-ended birth stays presumed living and placeholders stay i
     archive(person("p1", { displayName: "Secret Four", livingStatus: "deceased", death: date("1990"), restriction: "PRIVACY" })),
   ].map((item) => JSON.stringify(projectToPublicBundle(item, strict)));
   expect(new Set(variants).size).toBe(1);
+});
+
+test("projects sanitized place jurisdiction metadata and strips PII-tainted jurisdiction notes", () => {
+  const a = archive(
+    person("p1", {
+      displayName: "Ancestor One",
+      livingStatus: "deceased",
+      death: date("1920"),
+      birthPlaceId: "pl_lawrence",
+      deathPlaceId: "pl_tainted",
+    }),
+  );
+  a.places.push(
+    {
+      id: "pl_lawrence",
+      canonicalName: "Louisa, Lawrence County, Kentucky, USA",
+      county: "Lawrence County",
+      region: "Kentucky",
+      country: "USA",
+      lat: 38.1137,
+      lng: -82.6032,
+      precision: "city",
+      uncertaintyRadiusKm: 8,
+      jurisdiction: {
+        county: "Lawrence County",
+        stateOrRegion: "Kentucky",
+        formedYear: 1821,
+        parentCounties: ["Floyd County, Kentucky", "Greenup County, Kentucky"],
+        note: "Lawrence County, KY — formed 1821 from Floyd & Greenup.",
+      },
+    },
+    {
+      id: "pl_tainted",
+      canonicalName: "Bad Note County, Ohio, USA",
+      country: "USA",
+      precision: "county",
+      uncertaintyRadiusKm: 35,
+      jurisdiction: {
+        county: "Bad Note County",
+        stateOrRegion: "Ohio",
+        note: "Contact clerk@example.com for records.",
+      },
+    },
+  );
+  const bundle = projectToPublicBundle(a, strict);
+  const lawrence = bundle.places.find((p) => p.id === "pl_lawrence");
+  const tainted = bundle.places.find((p) => p.id === "pl_tainted");
+  expect(lawrence?.jurisdiction).toEqual({
+    county: "Lawrence County",
+    stateOrRegion: "Kentucky",
+    formedYear: 1821,
+    parentCounties: ["Floyd County, Kentucky", "Greenup County, Kentucky"],
+    note: "Lawrence County, KY — formed 1821 from Floyd & Greenup.",
+  });
+  expect(tainted?.jurisdiction).toBeUndefined();
 });

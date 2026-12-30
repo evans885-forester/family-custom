@@ -193,6 +193,7 @@ describe("artifact scan", () => {
     expect(csp("default-src 'self'; script-src 'self' 'unsafe-eval'")).toHaveLength(1);
     expect(csp("default-src 'self'; script-src 'self' 'unsafe-inline'")).toHaveLength(1);
     expect(csp("default-src 'self'; connect-src *")).toHaveLength(1);
+    expect(csp("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'; connect-src 'self' https://tiles.openfreemap.org")).toEqual([]);
     expect(csp("default-src 'self'; script-src 'self' 'wasm-unsafe-eval'")).toEqual([]);
     // Unsealed inline <script> in built HTML fails until seal-csp adds its hash.
     expect(scan({ _headers: HEADERS, "index.html": "<script>console.log(1)</script>" }).ok).toBe(false);

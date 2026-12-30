@@ -52,6 +52,8 @@
 	});
 	let panelTab = $state<'corridors' | 'notable'>('corridors');
 	let activeCorridorId = $state<string | null>(null);
+	let activeRegionId = $state<string | null>('all');
+	let activeStackPlaceId = $state<string | null>(null);
 	let pmtilesStatus = $state<string | null>(null);
 	let hoveredPlaceId = $state<string | null>(null);
 	let hoverPos = $state<{ x: number; y: number } | null>(null);
@@ -149,14 +151,51 @@
 
 	function selectPlace(placeId: string | null) {
 		activeCorridorId = null;
+		activeRegionId = null;
+		activeStackPlaceId = null;
 		archiveStore.selectPlace(placeId);
 		if (placeId && ui.isMobile) panelOpen = false;
 	}
 
-	// --- Place detail ---
+	// --- Place / Exact-Coordinate Hotspot Detail ---
+
+	const stackedPlaces = $derived.by(() => {
+		if (!place) return [];
+		if (typeof place.lat !== 'number' || typeof place.lng !== 'number') return [place];
+		const key = `${place.lat.toFixed(4)},${place.lng.toFixed(4)}`;
+		const matches = bundle.places.filter(
+			(p) =>
+				typeof p.lat === 'number' &&
+				typeof p.lng === 'number' &&
+				`${p.lat.toFixed(4)},${p.lng.toFixed(4)}` === key
+		);
+		return matches.length > 0
+			? matches.sort(
+					(a, b) =>
+						(b.id === place.id ? 1 : 0) - (a.id === place.id ? 1 : 0) ||
+						(placePersonCounts.get(b.id) ?? 0) - (placePersonCounts.get(a.id) ?? 0)
+				)
+			: [place];
+	});
+
+	const detailPlace = $derived(
+		activeStackPlaceId
+			? (stackedPlaces.find((p) => p.id === activeStackPlaceId) ?? place)
+			: place
+	);
+
+	const placeJurisdiction = $derived(
+		detailPlace?.jurisdiction ??
+			place?.jurisdiction ??
+			stackedPlaces.find((p) => p.jurisdiction)?.jurisdiction ??
+			null
+	);
 
 	const placePeople = $derived.by(() => {
 		if (!place) return [];
+		const targetIds = new Set(
+			activeStackPlaceId ? [activeStackPlaceId] : stackedPlaces.map((p) => p.id)
+		);
 		const roles = new Map<string, Set<string>>();
 		const add = (personId: string, role: string) => {
 			const set = roles.get(personId);
@@ -164,12 +203,12 @@
 			else roles.set(personId, new Set([role]));
 		};
 		for (const person of bundle.people) {
-			if (person.birthPlaceId === place.id) add(person.id, 'born');
-			if (person.deathPlaceId === place.id) add(person.id, 'died');
-			if (person.burialPlaceId === place.id) add(person.id, 'buried');
+			if (person.birthPlaceId && targetIds.has(person.birthPlaceId)) add(person.id, 'born');
+			if (person.deathPlaceId && targetIds.has(person.deathPlaceId)) add(person.id, 'died');
+			if (person.burialPlaceId && targetIds.has(person.burialPlaceId)) add(person.id, 'buried');
 		}
 		for (const event of bundle.events) {
-			if (event.placeId !== place.id) continue;
+			if (!event.placeId || !targetIds.has(event.placeId)) continue;
 			for (const personId of event.personIds) add(personId, 'recorded');
 		}
 		const rows: Array<{ person: PublicPerson; note: string; tier: number; year: number }> = [];
@@ -187,14 +226,14 @@
 		return rows.sort((a, b) => a.tier - b.tier || a.year - b.year);
 	});
 
-	const placeCorridors = $derived(
-		place
-			? archiveStore.corridors
-					.filter((c) => c.fromPlaceId === place.id || c.toPlaceId === place.id)
-					.sort((a, b) => b.distanceKm - a.distanceKm)
-					.slice(0, 5)
-			: []
-	);
+	const placeCorridors = $derived.by(() => {
+		if (!place) return [];
+		const targetIds = new Set(stackedPlaces.map((p) => p.id));
+		return archiveStore.corridors
+			.filter((c) => targetIds.has(c.fromPlaceId) || targetIds.has(c.toPlaceId))
+			.sort((a, b) => b.distanceKm - a.distanceKm)
+			.slice(0, 5);
+	});
 
 	// --- Year scrubber ---
 
@@ -641,7 +680,7 @@
 			const atlasRoot = host.parentElement;
 			const hudObstacles: Box[] = [];
 			if (atlasRoot) {
-				for (const hud of atlasRoot.querySelectorAll('.panel, .detail, .controls, .scrubber')) {
+				for (const hud of atlasRoot.querySelectorAll('.panel, .detail, .controls, .scrubber, .map-key')) {
 					const r = hud.getBoundingClientRect();
 					if (r.width === 0 || r.height === 0) continue;
 					hudObstacles.push({
@@ -680,6 +719,7 @@
 					if (feat.geometry.type !== 'Point') continue;
 					const clusterId = feat.properties?.cluster_id;
 					const pointCount = feat.properties?.point_count;
+					const totalPeople = feat.properties?.totalPeople;
 					if (typeof clusterId !== 'number' || typeof pointCount !== 'number') continue;
 					if (seenClusters.has(clusterId)) continue;
 					seenClusters.add(clusterId);
@@ -696,10 +736,12 @@
 					const pt = map.project([lng, lat]);
 					if (pt.x < 12 || pt.x > width - 12 || pt.y < 12 || pt.y > height - 12) continue;
 					if (selPt && Math.hypot(pt.x - selPt.x, pt.y - selPt.y) < 18) continue;
-					const box: Box = { left: pt.x - 8, right: pt.x + 8, top: pt.y - 8, bottom: pt.y + 8 };
+					const box: Box = { left: pt.x - 10, right: pt.x + 10, top: pt.y - 10, bottom: pt.y + 10 };
 					if (clashes(hudObstacles, box, 2, 2)) continue;
 					const el = clusterPool[clustersUsed++]!;
-					el.textContent = String(pointCount);
+					const badgeValue =
+						typeof totalPeople === 'number' && totalPeople > pointCount ? totalPeople : pointCount;
+					el.textContent = String(badgeValue);
 					el.style.display = 'block';
 					el.style.transform = `translate3d(${Math.round(pt.x)}px, ${Math.round(pt.y)}px, 0) translate(-50%, -50%)`;
 				}
@@ -729,6 +771,7 @@
 				label: string;
 				precision: string;
 				personCount: number;
+				stackCount: number;
 				pointRadius: number;
 				isSelected: boolean;
 				lng: number;
@@ -743,8 +786,16 @@
 				if (!placeId || seen.has(placeId) || labeledPlaceIds.has(placeId)) continue;
 				seen.add(placeId);
 				const canonicalName = typeof props?.canonicalName === 'string' ? props.canonicalName : '';
-				const label = shortPlace(canonicalName, 1);
-				if (!label) continue;
+				const personCount = typeof props?.personCount === 'number' ? props.personCount : 1;
+				const stackCount = typeof props?.stackCount === 'number' ? props.stackCount : 1;
+				const isSelected = props?.isSelected === true || placeId === archiveStore.selectedPlaceId;
+				// With OpenFreeMap providing basemap town/county labels, reserve DOM hotspot pills
+				// for selected places and multi-person/stacked archive hubs so labels stay crisp.
+				if (!isSelected && personCount < 2 && stackCount < 2 && zoom < 8.5) continue;
+				const baseName = shortPlace(canonicalName, 1);
+				if (!baseName) continue;
+				const label =
+					personCount >= 2 || stackCount >= 2 ? `${personCount} · ${baseName}` : baseName;
 				const coords = feat.geometry.coordinates;
 				const lng = typeof coords[0] === 'number' ? coords[0] : NaN;
 				const lat = typeof coords[1] === 'number' ? coords[1] : NaN;
@@ -753,23 +804,21 @@
 					placeId,
 					label,
 					precision: typeof props?.precision === 'string' ? props.precision : 'city',
-					personCount: typeof props?.personCount === 'number' ? props.personCount : 1,
+					personCount,
+					stackCount,
 					pointRadius: typeof props?.pointRadius === 'number' ? props.pointRadius : 4.25,
-					isSelected: props?.isSelected === true || placeId === archiveStore.selectedPlaceId,
+					isSelected,
 					lng,
 					lat
 				});
 			}
 
-			const preferCities = zoom >= 4.5;
 			candidates.sort((a, b) => {
 				if (a.isSelected !== b.isSelected) return a.isSelected ? -1 : 1;
-				if (preferCities) {
-					const ra = PRECISION_RANK[a.precision] ?? 1;
-					const rb = PRECISION_RANK[b.precision] ?? 1;
-					if (ra !== rb) return ra - rb;
-				}
-				return b.personCount - a.personCount;
+				if (a.personCount !== b.personCount) return b.personCount - a.personCount;
+				const ra = PRECISION_RANK[a.precision] ?? 1;
+				const rb = PRECISION_RANK[b.precision] ?? 1;
+				return ra - rb;
 			});
 
 			const zoomScale = bubbleZoomScale(zoom);
@@ -779,21 +828,20 @@
 				const pt = map.project([item.lng, item.lat]);
 				if (pt.x < 16 || pt.x > width - 16 || pt.y < 16 || pt.y > height - 16) continue;
 
-				// Avoid repeating an identical short place name nearby (e.g. duplicate
-				// archival variants of the same county/state centroid).
-				const nameKey = item.label.toLowerCase();
+				const nameKey = item.label.replace(/^\d+\s*·\s*/, '').toLowerCase();
 				const duplicateNearby = labeledNames.some(
-					(n) => n.key === nameKey && Math.hypot(n.x - pt.x, n.y - pt.y) < 160
+					(n) => n.key === nameKey && Math.hypot(n.x - pt.x, n.y - pt.y) < 150
 				);
 				if (duplicateNearby) continue;
 
 				const isCoarse = item.precision === 'county' || item.precision === 'region' || item.precision === 'country';
-				const charW = isCoarse ? 6.4 : 6.1;
-				const estW = Math.min(180, Math.max(28, item.label.length * charW + 8));
-				const estH = isCoarse ? 13 : 15;
+				const isHub = item.personCount >= 2 || item.stackCount >= 2;
+				const charW = isHub ? 6.4 : isCoarse ? 6.2 : 6.0;
+				const estW = Math.min(200, Math.max(36, item.label.length * charW + (isHub ? 16 : 8)));
+				const estH = isHub ? 19 : isCoarse ? 13 : 15;
 				const floorR = isCoarse ? MIN_COARSE_NODE_RADIUS : MIN_PRECISE_NODE_RADIUS;
 				const visualR = Math.max(floorR, item.pointRadius * zoomScale) + (item.isSelected ? SELECTION_COLLAR_GAP : 0);
-				const offsetY = visualR + 4;
+				const offsetY = visualR + 5;
 				const top = pt.y + offsetY;
 				const rect: Box = {
 					left: pt.x - estW / 2,
@@ -816,13 +864,14 @@
 
 				const el = cityPool[used++]!;
 				el.textContent = item.label;
-				el.className = isCoarse
-					? item.isSelected
-						? 'city-label city-label--coarse city-label--selected'
-						: 'city-label city-label--coarse'
-					: item.isSelected
-						? 'city-label city-label--selected'
-						: 'city-label';
+				el.className = [
+					'city-label',
+					isHub && 'city-label--hub',
+					isCoarse && 'city-label--coarse',
+					item.isSelected && 'city-label--selected'
+				]
+					.filter(Boolean)
+					.join(' ');
 				el.style.display = 'block';
 				el.style.transform = `translate3d(${Math.round(pt.x)}px, ${Math.round(top)}px, 0) translateX(-50%)`;
 			}
@@ -889,15 +938,17 @@
 	}
 
 	const QUICK_ZOOMS = [
-		{ id: 'all', label: 'All regions', center: null as [number, number] | null, zoom: 0 },
-		{ id: 'appalachia', label: 'Appalachia', center: [-82.45, 37.85] as [number, number], zoom: 7.0 },
-		{ id: 'richland', label: 'Richland OH', center: [-82.52, 40.76] as [number, number], zoom: 8.8 },
-		{ id: 'england', label: 'England', center: [-1.5, 53.0] as [number, number], zoom: 5.4 }
+		{ id: 'all', label: 'All', center: null as [number, number] | null, zoom: 0 },
+		{ id: 'appalachia', label: 'Appalachia', center: [-82.78, 37.65] as [number, number], zoom: 7.3 },
+		{ id: 'ohio', label: 'Ohio', center: [-83.05, 40.25] as [number, number], zoom: 7.5 },
+		{ id: 'lancashire', label: 'Lancashire, UK', center: [-2.31, 53.59] as [number, number], zoom: 9.2 }
 	];
 
 	function applyQuickZoom(preset: (typeof QUICK_ZOOMS)[number]) {
 		if (!handle) return;
 		activeCorridorId = null;
+		activeStackPlaceId = null;
+		activeRegionId = preset.id;
 		archiveStore.selectPlace(null);
 		if (preset.center === null) {
 			handle.fitToCorridors(ui.isMobile ? 40 : 120);
@@ -949,6 +1000,18 @@
 			<span class="map-tooltip-meta num">
 				{hoveredCount} {hoveredCount === 1 ? 'person' : 'people'} · {precisionLabel(hoveredPlace)}
 			</span>
+			{#if hoveredPlace.jurisdiction && (hoveredPlace.precision === 'county' || hoveredPlace.precision === 'region')}
+				<span class="map-tooltip-jur">{hoveredPlace.jurisdiction.note}</span>
+			{/if}
+		</div>
+	{/if}
+
+	<!-- Tiny unobtrusive precision & migration legend key (auto-hides when detail/dossier covers right edge) -->
+	{#if !place && !activeCorridor && !archiveStore.selectedPersonId}
+		<div class="map-key float" role="note" aria-label="Map marker legend">
+			<span class="map-key-item"><span class="key-dot"></span>Town</span>
+			<span class="map-key-item"><span class="key-ring"></span>County / state</span>
+			<span class="map-key-item"><span class="key-arc"></span>Migration</span>
 		</div>
 	{/if}
 
@@ -960,10 +1023,14 @@
 	{/if}
 
 	<!-- Top-right camera controls -->
-	<div class="controls">
-		<div class="seg quick-zoom" role="group" aria-label="Quick map regions">
+	<div class="controls" role="toolbar" aria-label="Atlas map controls">
+		<div class="seg quick-zoom" role="group" aria-label="Jump to region">
 			{#each QUICK_ZOOMS as preset (preset.id)}
-				<button type="button" onclick={() => applyQuickZoom(preset)}>
+				<button
+					type="button"
+					aria-pressed={activeRegionId === preset.id}
+					onclick={() => applyQuickZoom(preset)}
+				>
 					{preset.label}
 				</button>
 			{/each}
@@ -1002,22 +1069,55 @@
 			out:popOut={{ origin: 'top right' }}
 		>
 			<div class="detail-head">
-				<p class="kicker"><Icon name="pin" size={11} /> {place.country}</p>
+				<p class="kicker">
+					<Icon name="pin" size={11} /> {detailPlace?.country ?? place.country}
+					{#if stackedPlaces.length > 1}
+						<span class="num">· {stackedPlaces.length} grouped spots</span>
+					{/if}
+				</p>
 				<button type="button" class="icon-btn" aria-label="Close place detail" onclick={() => selectPlace(null)}><Icon name="close" size={15} /></button>
 			</div>
-			<h2 class="detail-title display">{shortPlace(place.canonicalName, 3)}</h2>
+			<h2 class="detail-title display">{shortPlace((detailPlace ?? place).canonicalName, 3)}</h2>
+			{#if stackedPlaces.length > 1}
+				<div class="stack-pills" role="group" aria-label="Locations sharing this coordinate">
+					<button
+						type="button"
+						class="chip"
+						aria-pressed={activeStackPlaceId === null}
+						onclick={() => (activeStackPlaceId = null)}
+					>
+						All ({stackedPlaces.length})
+					</button>
+					{#each stackedPlaces as sp (sp.id)}
+						<button
+							type="button"
+							class="chip"
+							aria-pressed={activeStackPlaceId === sp.id}
+							onclick={() => (activeStackPlaceId = activeStackPlaceId === sp.id ? null : sp.id)}
+						>
+							{shortPlace(sp.canonicalName, 1)}
+						</button>
+					{/each}
+				</div>
+			{/if}
+			{#if placeJurisdiction}
+				<div class="jurisdiction-callout" role="note" aria-label="Historical jurisdiction">
+					<span class="jurisdiction-kicker">Historical jurisdiction</span>
+					<p class="jurisdiction-text">{placeJurisdiction.note}</p>
+				</div>
+			{/if}
 			<dl class="detail-facts">
-				{#if typeof place.lat === 'number' && typeof place.lng === 'number'}
-					<div><dt>Coordinates</dt><dd class="num">{fmtCoord(place.lat, place.lng)}</dd></div>
+				{#if typeof (detailPlace ?? place).lat === 'number' && typeof (detailPlace ?? place).lng === 'number'}
+					<div><dt>Coordinates</dt><dd class="num">{fmtCoord((detailPlace ?? place).lat!, (detailPlace ?? place).lng!)}</dd></div>
 				{/if}
 				<div>
 					<dt>Precision</dt>
 					<dd class="num">
-						<span class="halo-key" data-precision={place.precision}></span>{precisionLabel(place)}
+						<span class="halo-key" data-precision={(detailPlace ?? place).precision}></span>{precisionLabel(detailPlace ?? place)}
 					</dd>
 				</div>
-				{#if place.historicalNames && place.historicalNames.length > 0}
-					<div><dt>Also known as</dt><dd>{place.historicalNames.join(' · ')}</dd></div>
+				{#if (detailPlace ?? place).historicalNames && (detailPlace ?? place).historicalNames!.length > 0}
+					<div><dt>Also known as</dt><dd>{(detailPlace ?? place).historicalNames!.join(' · ')}</dd></div>
 				{/if}
 			</dl>
 
@@ -1610,6 +1710,36 @@
 		margin-top: 2px;
 		font-size: 27px;
 		line-height: 1.08;
+		text-wrap: balance;
+	}
+	.stack-pills {
+		display: flex;
+		flex-wrap: wrap;
+		gap: 5px;
+		margin-top: 10px;
+	}
+	.jurisdiction-callout {
+		margin-top: 10px;
+		padding: 7px 10px;
+		border-left: 2px solid var(--line-strong);
+		background: color-mix(in oklch, var(--sunken) 78%, transparent);
+		border-radius: 0 var(--r-xs) var(--r-xs) 0;
+	}
+	.jurisdiction-kicker {
+		display: block;
+		font-size: 9.5px;
+		font-weight: 600;
+		letter-spacing: 0.08em;
+		text-transform: uppercase;
+		color: var(--ink-3);
+	}
+	.jurisdiction-text {
+		margin-top: 2px;
+		font-family: var(--font-serif);
+		font-size: 13px;
+		line-height: 1.38;
+		color: var(--ink-2);
+		text-wrap: pretty;
 	}
 	.corridor-title {
 		display: flex;
@@ -2043,6 +2173,51 @@
 			0 -1px 0 var(--paper);
 		will-change: transform;
 	}
+	/* --- Tiny unobtrusive precision & migration key --- */
+	.map-key {
+		position: absolute;
+		right: 14px;
+		bottom: 14px;
+		z-index: 4;
+		display: inline-flex;
+		align-items: center;
+		gap: 11px;
+		padding: 5px 10px;
+		border-radius: var(--r-sm);
+		font-size: 10.5px;
+		color: var(--ink-2);
+		pointer-events: auto;
+	}
+	@media (max-width: 1199px) {
+		.map-key {
+			display: none;
+		}
+	}
+	.map-key-item {
+		display: inline-flex;
+		align-items: center;
+		gap: 5px;
+		white-space: nowrap;
+	}
+	.map-key .key-dot,
+	.map-key .key-ring,
+	.map-key .key-arc {
+		margin: 0;
+	}
+	.map-key .key-ring {
+		border-style: dashed;
+	}
+
+	.city-labels :global(.city-label--hub) {
+		padding: 1.5px 6px;
+		border-radius: 999px;
+		background: color-mix(in oklch, var(--paper) 90%, transparent);
+		box-shadow: 0 0 0 1px var(--line-strong);
+		font-size: 10.5px;
+		font-weight: 550;
+		color: var(--ink);
+		text-shadow: none;
+	}
 	.city-labels :global(.city-label--coarse) {
 		font-size: 9.5px;
 		font-weight: 500;
@@ -2054,6 +2229,9 @@
 		color: var(--accent);
 		font-weight: 600;
 	}
+	.city-labels :global(.city-label--hub.city-label--selected) {
+		box-shadow: 0 0 0 1px var(--accent-line);
+	}
 
 	.map-tooltip {
 		position: absolute;
@@ -2063,12 +2241,21 @@
 		display: flex;
 		flex-direction: column;
 		gap: 1px;
+		max-width: 280px;
 		padding: 5px 9px;
 		border-radius: var(--r-xs);
 		background: var(--surface);
 		box-shadow: var(--shadow-float), 0 0 0 1px var(--line-strong);
 		pointer-events: none;
 		white-space: nowrap;
+	}
+	.map-tooltip-jur {
+		margin-top: 2px;
+		font-family: var(--font-serif);
+		font-size: 11px;
+		line-height: 1.3;
+		color: var(--ink-2);
+		white-space: normal;
 	}
 	.map-tooltip-name {
 		font-size: 12px;
@@ -2169,8 +2356,11 @@
 		.quick-zoom > button {
 			flex: 1 0 auto;
 			min-height: 36px;
-			padding: 0 10px;
+			padding: 0 9px;
 			font-size: 11.5px;
+		}
+		.map-key {
+			display: none;
 		}
 		.panel-toggle,
 		.detail-head .icon-btn,

@@ -435,6 +435,23 @@ export function projectToPublicBundle(
       lng: p.lng,
       precision: p.precision,
       uncertaintyRadiusKm: p.uncertaintyRadiusKm,
+      jurisdiction:
+        p.jurisdiction &&
+        clean(p.jurisdiction.county) &&
+        clean(p.jurisdiction.stateOrRegion) &&
+        clean(p.jurisdiction.note)
+          ? {
+              county: p.jurisdiction.county,
+              stateOrRegion: p.jurisdiction.stateOrRegion,
+              formedYear:
+                typeof p.jurisdiction.formedYear === "number" &&
+                Number.isInteger(p.jurisdiction.formedYear)
+                  ? p.jurisdiction.formedYear
+                  : undefined,
+              parentCounties: p.jurisdiction.parentCounties?.filter(clean),
+              note: p.jurisdiction.note,
+            }
+          : undefined,
     }));
   const corridors = computeMigrationCorridors(people, events, places, relationships);
   const stats: BundleStats = {
